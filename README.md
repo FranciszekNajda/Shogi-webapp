@@ -91,3 +91,47 @@ For open source projects, say how it is licensed.
 
 ## Project status
 If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+
+## Proposal
+
+### User stories
+
+As a player whose turn is to play, with my mouse I select the card I want to play.
+As a player who selected a card to play, I can choose an available position with my mouse.
+As a player who selected an available position with an opponent card on it, I want to eat the card.
+As a player who ate opponent card, I want to see it in my not placed card.
+As a player who made a move, I wait for my opponet to make a move.
+As a player who put a chick in the opponent zone, I want it to become a chicken.
+As a player who put a card from not placed cards, I want to put it on an empty spot.
+As a player who played 3 times, I want to put my special card unknown for the opponent.
+As a player who ate the opponent lion, I win the game.
+As a player who put his lion in the opponent zone, I win the game.
+As a player who reaching the end of the game, I want to know who won the game.
+
+### Requirements
+
+Cards should be displayed on a 3x4 game board.
+Clicking a card should show the moves available for this card.
+Only one player at a time can make a move.
+When a card is eaten, it should go to the opponent not placed cards.
+A lion can move in all directions.
+An elephant can move only in diagonale.
+A girafe can move only front, back, left, and right.
+A chick can only move forward.
+A chicken can move in all direction except diagonal backwards.
+At the 3rd round, a player can choose to place it special card.
+The special card is a random card.
+The opponent should not see a player special card.
+Eating opponent lion makes a player win.
+A player placing a lion in the opponent zone wins the game.
+Once a player win the game, the game should stop.
+
+### Roles
+
+App logic: Mohamed Cherif Khellaf, Franciszek Tadeusz Najda
+UI: Mehdi Anis Feddal, Ayoub Fechtane
+Integration and testing: All team
+
+### Mock-ups
+
+![](mockups/app.png)
