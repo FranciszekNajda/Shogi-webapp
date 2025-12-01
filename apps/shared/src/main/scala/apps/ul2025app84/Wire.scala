@@ -31,10 +31,31 @@ object Wire extends AppWire[Event, View]:
 
     override object viewFormat extends WireFormat[View]:
         def encode(t: View): Value =
-            ???
+            t match
+                case ChoosingSpecial(availableCards, iChose, opponentChose) => 
+                    Obj("type" -> "ChoosingSpecial", 
+                    "availableCards" -> Arr(availableCards.map(cardType => encodeCardType(cardType))), 
+                    "iChoose" -> Bool(iChose),  
+                    "opponentChose" -> Bool(opponentChose)
+                    )
+                case Playing(board, myHand, opponentHandSize, 
+                            selectedPos, selectedHandIndex, validMoves, 
+                            isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
+                            ???
+                            
+                case Finished(winner, iWon) => Obj("type" -> "Finished", "winner" -> Str(winner), "iWon" -> Bool(iWon))
+            
 
         def decode(json: Value): Try[View] =
-            ???
+            Try{
+                json("type").str match
+                    case "ChoosingSpecial" => ChoosingSpecial(json("availableCards").arr.map(cardType => decodeCardType(cardType.str)).toList,
+                                                                json("iChoose").bool,
+                                                                json("opponentChose").bool)
+                    case "Playing" => ???
+                    case "Finished" => Finished(json("winner").str, json("iWon").bool)
+                
+            }
 
     def encodeCardType(cardType: CardType): String =
         cardType match
