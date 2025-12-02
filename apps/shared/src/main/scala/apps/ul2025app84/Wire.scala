@@ -34,7 +34,7 @@ object Wire extends AppWire[Event, View]:
             t match
                 case ChoosingSpecial(availableCards, iChose, opponentChose) => 
                     Obj("type" -> "ChoosingSpecial", 
-                    "availableCards" -> Arr(availableCards.map(cardType => encodeCardType(cardType))), 
+                    "availableCards" -> Arr.from(availableCards.map(cardType => encodeCardType(cardType))), 
                     "iChoose" -> Bool(iChose),  
                     "opponentChose" -> Bool(opponentChose)
                     )
@@ -42,7 +42,6 @@ object Wire extends AppWire[Event, View]:
                             selectedPos, selectedHandIndex, validMoves, 
                             isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
                             ???
-                            
                 case Finished(winner, iWon) => Obj("type" -> "Finished", "winner" -> Str(winner), "iWon" -> Bool(iWon))
             
 
