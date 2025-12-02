@@ -34,14 +34,26 @@ object Wire extends AppWire[Event, View]:
             t match
                 case ChoosingSpecial(availableCards, iChose, opponentChose) => 
                     Obj("type" -> "ChoosingSpecial", 
-                    "availableCards" -> Arr.from(availableCards.map(cardType => encodeCardType(cardType))), 
+                    "availableCards" -> Arr.from(availableCards.map(encodeCardType)), 
                     "iChoose" -> Bool(iChose),  
                     "opponentChose" -> Bool(opponentChose)
                     )
                 case Playing(board, myHand, opponentHandSize, 
                             selectedPos, selectedHandIndex, validMoves, 
                             isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
-                            ???
+                            Obj("type" -> "Playing", 
+                            "board" -> encodeBoard(board), 
+                            "myHand" -> Arr.from(myHand.map(encodeCard)),
+                            "opponentHandSize" -> Num(opponentHandSize),
+                            "selectedPos" -> selectedPos.map(p => Obj("row" -> Num(p.row), "col" -> Num(p.col))).getOrElse(Null),
+                            "selectedHandIndex" -> selectedHandIndex.map(Num(_)).getOrElse(Null),
+                            "validMoves" -> Arr.from(validMoves.map(pos => Obj("row" -> Num(pos.row), "col" -> Num(pos.col)))),
+                            "isMyTurn" -> Bool(isMyTurn),
+                            "turnCount" -> Num(turnCount),
+                            "canUseSpecial" -> Bool(canUseSpecial),
+                            "mySpecialCard" -> mySpecialCard.map(encodeCardType).getOrElse(Null)
+                            )
+
                 case Finished(winner, iWon) => Obj("type" -> "Finished", "winner" -> Str(winner), "iWon" -> Bool(iWon))
             
 
@@ -56,13 +68,13 @@ object Wire extends AppWire[Event, View]:
                 
             }
 
-    def encodeCardType(cardType: CardType): String =
+    def encodeCardType(cardType: CardType): Str =
         cardType match
-            case CardType.Lion => "Lion"
-            case CardType.Elephant => "Elephant"
-            case CardType.Giraffe => "Giraffe"
-            case CardType.Chick => "Chick"
-            case CardType.Chicken => "Chicken"
+            case CardType.Lion => Str("Lion")
+            case CardType.Elephant => Str("Elephant")
+            case CardType.Giraffe => Str("Giraffe")
+            case CardType.Chick => Str("Chick")
+            case CardType.Chicken => Str("Chicken")
     
     def decodeCardType(cardType: String): CardType = 
         cardType match
@@ -71,4 +83,12 @@ object Wire extends AppWire[Event, View]:
             case "Giraffe" => CardType.Giraffe
             case "Chick" => CardType.Chick
             case "Chicken" => CardType.Chicken
+
+    def encodeCard(card: Card): Obj = 
+        Obj("cardType" -> encodeCardType(card.cardType), "userId" -> card.owner)
+        
+    def encodeBoard(board: Board): Arr = 
+        val sortedCells = board.cells.toSeq.sortBy((pos, _) => (pos.row, pos.col))
+        Arr.from(sortedCells.map((pos, card) => 
+            Obj("row" -> Num(pos.row), "col" -> Num(pos.col), "card" -> encodeCard(card))))
 
