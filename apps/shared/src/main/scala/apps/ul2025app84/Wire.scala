@@ -63,9 +63,22 @@ object Wire extends AppWire[Event, View]:
                     case "ChoosingSpecial" => ChoosingSpecial(json("availableCards").arr.map(cardType => decodeCardType(cardType.str)).toList,
                                                                 json("iChoose").bool,
                                                                 json("opponentChose").bool)
-                    case "Playing" => ???
+
+                    case "Playing" => Playing(decodeBoard(json("board")), 
+                                            json("myHand").arr.map(decodeCard).toList, 
+                                            json("opponentHandSize").num.toInt,
+                                            if json("selectedPos").isNull then None 
+                                            else Some(Position(json("selectedPos")("row").num.toInt, json("selectedPos")("col").num.toInt)),
+                                            if json("selectedHandIndex").isNull then None
+                                            else  Some(json("selectedHandIndex").num.toInt),
+                                            json("validMoves").arr.map(pos => Position(pos("row").num.toInt, pos("col").num.toInt)).toSet,
+                                            json("isMyTurn").bool,
+                                            json("turnCount").num.toInt,
+                                            json("canUseSpecial").bool,
+                                            if json("mySpecialCard").isNull then None
+                                            else Some(decodeCardType(json("mySpecialCard").str))
+                                            )
                     case "Finished" => Finished(json("winner").str, json("iWon").bool)
-                
             }
 
     def encodeCardType(cardType: CardType): Str =
@@ -85,10 +98,19 @@ object Wire extends AppWire[Event, View]:
             case "Chicken" => CardType.Chicken
 
     def encodeCard(card: Card): Obj = 
-        Obj("cardType" -> encodeCardType(card.cardType), "userId" -> card.owner)
+        Obj("cardType" -> encodeCardType(card.cardType), "userId" -> Str(card.owner))
+
+    def decodeCard(jsonCard: Value): Card = 
+        Card(decodeCardType(jsonCard("cardType").str), jsonCard("userId").str)
         
     def encodeBoard(board: Board): Arr = 
         val sortedCells = board.cells.toSeq.sortBy((pos, _) => (pos.row, pos.col))
         Arr.from(sortedCells.map((pos, card) => 
             Obj("row" -> Num(pos.row), "col" -> Num(pos.col), "card" -> encodeCard(card))))
+
+    def decodeBoard(jsonBoard: Value): Board = 
+        Board(jsonBoard.arr.map(cell => 
+            (Position(cell("row").num.toInt, cell("col").num.toInt), decodeCard(cell("card"))))
+            .toMap)
+
 
