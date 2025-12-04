@@ -35,7 +35,7 @@ object Wire extends AppWire[Event, View]:
                 case ChoosingSpecial(availableCards, iChose, opponentChose) => 
                     Obj("type" -> "ChoosingSpecial", 
                     "availableCards" -> Arr.from(availableCards.map(encodeCardType)), 
-                    "iChoose" -> Bool(iChose),  
+                    "iChose" -> Bool(iChose),  
                     "opponentChose" -> Bool(opponentChose)
                     )
                 case Playing(board, myHand, opponentHandSize, 
@@ -54,14 +54,14 @@ object Wire extends AppWire[Event, View]:
                             "mySpecialCard" -> mySpecialCard.map(encodeCardType).getOrElse(Null)
                             )
 
-                case Finished(winner, iWon) => Obj("type" -> "Finished", "winner" -> Str(winner), "iWon" -> Bool(iWon))
+                case Finished(winner) => Obj("type" -> "Finished", "winner" -> winner.map(Str(_)).getOrElse(null))
             
 
         def decode(json: Value): Try[View] =
             Try{
                 json("type").str match
                     case "ChoosingSpecial" => ChoosingSpecial(json("availableCards").arr.map(cardType => decodeCardType(cardType.str)).toList,
-                                                                json("iChoose").bool,
+                                                                json("iChose").bool,
                                                                 json("opponentChose").bool)
 
                     case "Playing" => Playing(decodeBoard(json("board")), 
@@ -78,7 +78,7 @@ object Wire extends AppWire[Event, View]:
                                             if json("mySpecialCard").isNull then None
                                             else Some(decodeCardType(json("mySpecialCard").str))
                                             )
-                    case "Finished" => Finished(json("winner").str, json("iWon").bool)
+                    case "Finished" => Finished(if json("winner").isNull then None else Some(json("winner").str))
             }
 
     def encodeCardType(cardType: CardType): Str =
@@ -88,6 +88,7 @@ object Wire extends AppWire[Event, View]:
             case CardType.Giraffe => Str("Giraffe")
             case CardType.Chick => Str("Chick")
             case CardType.Chicken => Str("Chicken")
+            case other => throw new DecodingException(s"Unknown card type: $other")
     
     def decodeCardType(cardType: String): CardType = 
         cardType match

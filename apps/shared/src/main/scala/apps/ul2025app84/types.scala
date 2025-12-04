@@ -163,4 +163,4 @@ enum View:
     mySpecialCard: Option[CardType]
   )
 
-  case Finished(winner: UserId, iWon: Boolean)
+  case Finished(winner: Option[UserId])
