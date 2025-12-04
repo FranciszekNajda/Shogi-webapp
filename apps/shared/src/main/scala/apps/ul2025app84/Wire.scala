@@ -54,7 +54,7 @@ object Wire extends AppWire[Event, View]:
                             "mySpecialCard" -> mySpecialCard.map(encodeCardType).getOrElse(Null)
                             )
 
-                case Finished(winner) => Obj("type" -> "Finished", "winner" -> winner.map(Str(_)).getOrElse(null))
+                case Finished(winner) => Obj("type" -> "Finished", "winner" -> winner.map(Str(_)).getOrElse(Null))
             
 
         def decode(json: Value): Try[View] =
@@ -88,7 +88,6 @@ object Wire extends AppWire[Event, View]:
             case CardType.Giraffe => Str("Giraffe")
             case CardType.Chick => Str("Chick")
             case CardType.Chicken => Str("Chicken")
-            case other => throw new DecodingException(s"Unknown card type: $other")
     
     def decodeCardType(cardType: String): CardType = 
         cardType match
@@ -97,6 +96,7 @@ object Wire extends AppWire[Event, View]:
             case "Giraffe" => CardType.Giraffe
             case "Chick" => CardType.Chick
             case "Chicken" => CardType.Chicken
+            case other => throw new DecodingException(s"Unknown card type: $other")
 
     def encodeCard(card: Card): Obj = 
         Obj("cardType" -> encodeCardType(card.cardType), "userId" -> Str(card.owner))
