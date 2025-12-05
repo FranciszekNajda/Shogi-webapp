@@ -38,13 +38,13 @@ object Wire extends AppWire[Event, View]:
                     "iChose" -> Bool(iChose),  
                     "opponentChose" -> Bool(opponentChose)
                     )
-                case Playing(board, myHand, opponentHandSize, 
+                case Playing(board, myHand, opponentHand, 
                             selectedPos, selectedHandIndex, validMoves, 
                             isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
                             Obj("type" -> "Playing", 
                             "board" -> encodeBoard(board), 
                             "myHand" -> Arr.from(myHand.map(encodeCard)),
-                            "opponentHandSize" -> Num(opponentHandSize),
+                            "opponentHand" -> Arr.from(opponentHand.map(encodeCard)),
                             "selectedPos" -> selectedPos.map(p => Obj("row" -> Num(p.row), "col" -> Num(p.col))).getOrElse(Null),
                             "selectedHandIndex" -> selectedHandIndex.map(Num(_)).getOrElse(Null),
                             "validMoves" -> Arr.from(validMoves.map(pos => Obj("row" -> Num(pos.row), "col" -> Num(pos.col)))),
@@ -66,7 +66,7 @@ object Wire extends AppWire[Event, View]:
 
                     case "Playing" => Playing(decodeBoard(json("board")), 
                                             json("myHand").arr.map(decodeCard).toList, 
-                                            json("opponentHandSize").num.toInt,
+                                            json("opponentHand").arr.map(decodeCard).toList,
                                             if json("selectedPos").isNull then None 
                                             else Some(Position(json("selectedPos")("row").num.toInt, json("selectedPos")("col").num.toInt)),
                                             if json("selectedHandIndex").isNull then None

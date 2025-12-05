@@ -153,7 +153,7 @@ enum View:
   case Playing(
     board: Board,
     myHand: List[Card],
-    opponentHandSize: Int,
+    opponentHand: List[Card],
     selectedPos: Option[Position],
     selectedHandIndex: Option[Int],
     validMoves: Set[Position],

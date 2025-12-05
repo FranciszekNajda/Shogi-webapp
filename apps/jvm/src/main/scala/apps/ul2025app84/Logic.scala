@@ -41,7 +41,7 @@ class Logic extends StateMachine[Event, State, View]{
     override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] = 
         Try {
             (state.phase,event) match {
-                case (GamePhase.ChoosingSpecial, Event.ChooseSpecialCard(cardType)) => {
+                case (GamePhase.ChoosingSpecial, Event.ChooseSpecialCard(cardType)) => 
                     require(state.phase == GamePhase.ChoosingSpecial, "Not in ChoosingSpecial phase")
                     require(availableSpecialCards.contains(cardType), "Invalid special card choice")
                     require(!state.specialCards.contains(userId), "Already chose special card")
