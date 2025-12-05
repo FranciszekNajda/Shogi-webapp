@@ -72,5 +72,40 @@ class Logic extends StateMachine[Event, State, View]{
         }
 
     override def project(state: State)(userId: UserId): View = 
+        state.phase match
+            case GamePhase.ChoosingSpecial => 
+                val availableCards = availableSpecialCards.toList
+                val iChose = state.specialCards.contains(userId)
+                val opponentChose = state.specialCards.contains(state.opponent(userId))
+                View.ChoosingSpecial(availableCards, iChose, opponentChose)
+
+            case GamePhase.Playing => 
+                val myHand = state.getHand(userId)
+                val opponentHand = state.getHand(state.opponent(userId))
+                val isMyTurn = state.currentPlayer == userId
+                val canUseSpecial = state.canUseSpecialCard(userId)
+                val mySpecialCard = state.specialCards.get(userId)
+
+                val validMoves: Set[Position] = computeValidMoves(state, userId)
+                
+                View.Playing(
+                    board = state.board,
+                    myHand = myHand,
+                    opponentHand = if state.specialCardUsed.contains(state.opponent(userId)) then opponentHand.tail else opponentHand,
+                    selectedPos = state.selectedPos,
+                    selectedHandIndex = state.selectedHandIndex,
+                    validMoves = validMoves,
+                    isMyTurn = isMyTurn,
+                    turnCount = state.turnCount,
+                    canUseSpecial = canUseSpecial,
+                    mySpecialCard = mySpecialCard
+                )
+
+            case GamePhase.Finished => 
+                View.Finished(state.winner)
+    
+    private def computeValidMoves(state: State, userId: UserId): Set[Position] = {
+        // Placeholder implementation for computing valid moves
         ???
+    }
 }
