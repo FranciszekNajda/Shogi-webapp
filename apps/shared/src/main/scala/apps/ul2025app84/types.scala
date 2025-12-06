@@ -1,6 +1,7 @@
 package apps.ul2025app84
 
 import cs214.webapp.UserId
+import apps.ul2025app84.Position.safe
 
 // ============== CARD TYPES ==============
 
@@ -15,14 +16,6 @@ enum Direction:
   case N, NE, E, SE, S, SW, W, NW
 
 case class Card(cardType: CardType, owner: UserId):
-  
-  def authorizedMoves: Set[Direction] = cardType match
-    case CardType.Lion     => Set(Direction.N, Direction.NE, Direction.E, Direction.SE, Direction.S, Direction.SW, Direction.W, Direction.NW)
-    case CardType.Elephant => Set(Direction.NE, Direction.SE, Direction.SW, Direction.NW)
-    case CardType.Giraffe  => Set(Direction.N, Direction.E, Direction.S, Direction.W)
-    case CardType.Chick    => Set(Direction.N)
-    case CardType.Chicken  => Set(Direction.N, Direction.E, Direction.S, Direction.W, Direction.NE, Direction.NW)
-
   def promote: Card =
     require(cardType == CardType.Chick, "Only Chick can be promoted")
     copy(cardType = CardType.Chicken)
@@ -41,6 +34,16 @@ case class Position(row: Int, col: Int):
   require(col >= 0 && col < 3, s"Col must be 0-2, got $col")
 
   def isValid: Boolean = row >= 0 && row < 4 && col >= 0 && col < 3
+
+  def move(dir: Direction): Option[Position] = dir match
+    case Direction.N  => Position.safe(row - 1, col)
+    case Direction.S  => Position.safe(row + 1, col)
+    case Direction.E  => Position.safe(row, col + 1)
+    case Direction.W  => Position.safe(row, col - 1)
+    case Direction.NE => Position.safe(row - 1, col + 1)
+    case Direction.NW => Position.safe(row - 1, col - 1)
+    case Direction.SE => Position.safe(row + 1, col + 1)
+    case Direction.SW => Position.safe(row + 1, col - 1)
 
 object Position:
   def safe(row: Int, col: Int): Option[Position] =
@@ -77,18 +80,26 @@ case class Board(cells: Map[Position, Card]):
   def playerPieces(owner: UserId): Map[Position, Card] =
     cells.filter((_, card) => card.owner == owner)
 
+  def neighbourCards(pos: Position): Map[Position, Card] =
+    val directions = List((-1, 0), (1, 0), (0, -1), (0, 1),(-1, -1), (-1, 1), (1, -1), (1, 1))
+    directions
+      .flatMap((dr, dc) => Position.safe(pos.row + dr, pos.col + dc))
+      .flatMap(p => cells.get(p).map(card => (p, card)))
+      .toMap
+
 object Board:
   def initial(player1: UserId, player2: UserId): Board =
     require(player1 != player2, "Players must be different")
     Board(Map(
-      Position(0, 0) -> Card(CardType.Elephant, player2),
+      Position(0, 0) -> Card(CardType.Giraffe, player2),
       Position(0, 1) -> Card(CardType.Lion, player2),
-      Position(0, 2) -> Card(CardType.Giraffe, player2),
+      Position(0, 2) -> Card(CardType.Elephant, player2),
       Position(1, 1) -> Card(CardType.Chick, player2),
+      
       Position(2, 1) -> Card(CardType.Chick, player1),
-      Position(3, 0) -> Card(CardType.Giraffe, player1),
+      Position(3, 0) -> Card(CardType.Elephant, player1),
       Position(3, 1) -> Card(CardType.Lion, player1),
-      Position(3, 2) -> Card(CardType.Elephant, player1)
+      Position(3, 2) -> Card(CardType.Giraffe, player1)
     ))
 
 // ============== GAME PHASE ==============
@@ -140,6 +151,31 @@ case class State(
 
   def isPlayer(userId: UserId): Boolean =
     userId == players._1 || userId == players._2
+
+  def authorizedMoves(card: Card): Set[Direction] = 
+    card.cardType match
+      case CardType.Lion     => Set(Direction.N, Direction.NE, Direction.E, Direction.SE, Direction.S, Direction.SW, Direction.W, Direction.NW)
+      case CardType.Elephant => Set(Direction.NE, Direction.SE, Direction.SW, Direction.NW)
+      case CardType.Giraffe  => Set(Direction.N, Direction.E, Direction.S, Direction.W)
+      case CardType.Chick    => if card.owner == players._1 then Set(Direction.N) else Set(Direction.S)
+      case CardType.Chicken  => 
+        if card.owner == players._1 then 
+          Set(Direction.N, Direction.E, Direction.S, Direction.W, Direction.NE, Direction.NW)
+        else 
+          Set(Direction.N, Direction.E, Direction.S, Direction.W, Direction.SE, Direction.SW)
+
+  def isInCheck(userId: UserId): Boolean = 
+    require(userId == players._1 || userId == players._2, "Invalid player")
+    require(phase == GamePhase.Playing, "Not in playing phase")
+
+    val opponent = if players._1 == userId then players._2 else players._1
+    val lionPosOpt = board.findLion(userId)
+    lionPosOpt match
+      case Some(lionPos) => 
+        val opponentPos = board.playerPieces(opponent)
+        val neighbourOppsCards = board.neighbourCards(lionPos).filter((_, card) => card.owner == opponent)
+        neighbourOppsCards.exists((pos, card) => authorizedMoves(card).flatMap(dir => pos.move(dir)).contains(lionPos))
+      case None => false
 
 // ============== VIEW ==============
 
