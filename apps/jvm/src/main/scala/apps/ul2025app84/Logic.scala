@@ -85,7 +85,6 @@ class Logic extends StateMachine[Event, State, View]{
                 val isMyTurn = state.currentPlayer == userId
                 val canUseSpecial = state.canUseSpecialCard(userId)
                 val mySpecialCard = state.specialCards.get(userId)
-
                 val validMoves: Set[Position] = computeValidMoves(state, userId)
                 
                 View.Playing(
@@ -104,8 +103,53 @@ class Logic extends StateMachine[Event, State, View]{
             case GamePhase.Finished => 
                 View.Finished(state.winner)
     
-    private def computeValidMoves(state: State, userId: UserId): Set[Position] = {
-        // Placeholder implementation for computing valid moves
-        ???
-    }
+    private def computeValidMoves(state: State, userId: UserId): Set[Position] = 
+        require(state.phase == GamePhase.Playing, "Not in Playing phase")
+
+        if state.currentPlayer == userId then
+            val isInCheck = state.isInCheck(state.currentPlayer)
+            (state.selectedPos, state.selectedHandIndex) match
+                case (None, None) => Set.empty
+
+                case (Some(sourcePos), None) =>
+                    if !sourcePos.isValid || state.board.isEmpty(sourcePos) then
+                        Set.empty
+                    else
+                        val card = state.board.cells(sourcePos)
+                        if card.owner != userId then 
+                            Set.empty
+                        else
+                            val potentialMoves = state.authorizedMoves(card).flatMap(dir => sourcePos.move(dir))
+                            val validTargets = potentialMoves.filter(target =>
+                                state.board(target) match
+                                    case Some(targetCard) => targetCard.owner != userId
+                                    case None => true
+                            )
+                            validTargets.filter(target => !state.willBeInCheck(sourcePos, target))
+
+                case (None, Some(index)) =>
+                    val hand = state.getHand(userId)
+                    if index < 0 || index >= hand.length then
+                        Set.empty
+                    else
+                        val cardToDrop = hand(index)
+                        val emptySpots = state.board.emptyPositions.toSet
+                        val structurallyValidDrops = emptySpots.filter(pos =>
+                            cardToDrop.cardType match
+                            case CardType.Chick =>
+                                if userId == state.players._1 then pos.row != 0 
+                                else pos.row != 3
+                            case _ => true
+                        )
+                        structurallyValidDrops.filter(pos =>
+                            val nextBoard = state.board.place(pos, cardToDrop)
+                            val nextState = state.copy(board = nextBoard)
+                            !nextState.isInCheck(userId)._1
+                        )
+                case _ => throw new IllegalArgumentException("Invalid state")
+        
+        else //if not my turn to play => no moves possible
+            Set.empty
+    
+    
 }

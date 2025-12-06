@@ -164,7 +164,7 @@ case class State(
         else 
           Set(Direction.N, Direction.E, Direction.S, Direction.W, Direction.SE, Direction.SW)
 
-  def isInCheck(userId: UserId): Boolean = 
+  def isInCheck(userId: UserId): (Boolean, Map[Position, Card]) = 
     require(userId == players._1 || userId == players._2, "Invalid player")
     require(phase == GamePhase.Playing, "Not in playing phase")
 
@@ -174,8 +174,20 @@ case class State(
       case Some(lionPos) => 
         val opponentPos = board.playerPieces(opponent)
         val neighbourOppsCards = board.neighbourCards(lionPos).filter((_, card) => card.owner == opponent)
-        neighbourOppsCards.exists((pos, card) => authorizedMoves(card).flatMap(dir => pos.move(dir)).contains(lionPos))
-      case None => false
+        val checkingCards = neighbourOppsCards.filter((pos, card) => authorizedMoves(card).flatMap(dir => pos.move(dir)).contains(lionPos))
+        if checkingCards.isEmpty then (false, Map.empty) else (true, checkingCards)
+      case None => (false, Map.empty)
+
+  def willBeInCheck(from: Position, to: Position): Boolean =
+    require(board.cells.contains(from), s"Aucune pièce à la position $from")
+    val cardToMove = board.cells(from)
+
+    val nextCells = board.cells - from + (to -> cardToMove)
+    val nextBoard = board.copy(cells = nextCells)
+
+    val nextState = this.copy(board = nextBoard)
+
+    nextState.isInCheck(cardToMove.owner)._1
 
 // ============== VIEW ==============
 
