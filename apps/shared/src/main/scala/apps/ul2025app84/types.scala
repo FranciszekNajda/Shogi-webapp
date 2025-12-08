@@ -179,7 +179,7 @@ case class State(
       case None => (false, Map.empty)
 
   def willBeInCheck(from: Position, to: Position): Boolean =
-    require(board.cells.contains(from), s"Aucune pièce à la position $from")
+    require(board.cells.contains(from), s"No available cards at $from")
     val cardToMove = board.cells(from)
 
     val nextCells = board.cells - from + (to -> cardToMove)
