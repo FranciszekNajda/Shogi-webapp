@@ -8,7 +8,7 @@ class Logic extends StateMachine[Event, State, View]:
     override val appInfo: AppInfo = AppInfo(
         id = "ul2025app84",
         name = "KAWAYNE SHOGI",
-        description = "Small version of shogi where each player moves a card.",
+        description = "Small version of shogi where each player moves a card on a 4x3 board trying to capture the opponent's Lion.",
         year = 2025
     )
 
