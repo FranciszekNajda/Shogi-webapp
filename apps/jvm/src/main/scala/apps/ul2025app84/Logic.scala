@@ -4,7 +4,7 @@ import cs214.webapp.*
 import cs214.webapp.server.StateMachine
 import scala.util.Try
 
-class Logic extends StateMachine[Event, State, View]{
+class Logic extends StateMachine[Event, State, View]:
     override val appInfo: AppInfo = AppInfo(
         id = "ul2025app84",
         name = "KAWAYNE SHOGI",
@@ -39,37 +39,79 @@ class Logic extends StateMachine[Event, State, View]{
                 turnCount, specialCards, specialCardUsed, phase, winner)
 
     override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] = 
-        Try {
-            (state.phase,event) match {
+        Try: 
+            (state.phase,event) match 
+
                 case (GamePhase.ChoosingSpecial, Event.ChooseSpecialCard(cardType)) => 
                     require(state.phase == GamePhase.ChoosingSpecial, "Not in ChoosingSpecial phase")
                     require(availableSpecialCards.contains(cardType), "Invalid special card choice")
-                    require(!state.specialCards.contains(userId), "Already chose special card")
 
-                    val newSpecialCards = state.specialCards + (userId -> cardType)
-                    val allChose = newSpecialCards.size == 2
+                    if(state.specialCards.contains(userId)) then
+                        Seq(Action.Alert("You have already chosen your special card."), Action.Render(state))
+                    else
+                        val newSpecialCards = state.specialCards + (userId -> cardType) 
+                        val allChose = newSpecialCards.size == 2
 
-                    val newPhase = if allChose then GamePhase.Playing else GamePhase.ChoosingSpecial
+                        val newPhase = if allChose then GamePhase.Playing else GamePhase.ChoosingSpecial
 
-                    Seq(Action.Render(state.copy(
-                        specialCards = newSpecialCards,
-                        phase = newPhase
-                    )))
+                        Seq(Action.Render(state.copy(
+                            specialCards = newSpecialCards,
+                            phase = newPhase
+                        )))
+
                 case (GamePhase.Playing, Event.ClickCell(pos)) => 
-                    // Handle ClickCell event in Playing phase
-                    ???
+                    if (state.selectedHandIndex.isDefined) then
+                        if !computeValidMoves(state, userId).contains(pos) then
+                            Seq(Action.Render(state))
+                        else 
+                            ???
+                    else if (state.selectedPos.isDefined) then
+                        if !computeValidMoves(state, userId).contains(pos) then
+                            Seq(Action.Render(state)) 
+                        else
+                        ???
+                    else if (state.board(pos).isDefined && state.board(pos).get.owner != userId) then
+                        Seq(Action.Render(state)) 
+                    else
+                       ???
+
                 case (GamePhase.Playing, Event.ClickHandCard(index)) =>
                     // Handle ClickHandCard event in Playing phase
-                    ???
+                    if (index < 0 || index >= state.getHand(userId).length) then
+                        Seq(Action.Render(state)) 
+                    else
+                        ??? 
+
                 case (GamePhase.Playing, Event.PlaceSpecialCard(pos)) =>
-                    // Handle PlaceSpecialCard event in Playing phase
-                    ???
+                    require(!state.specialCardUsed.contains(userId), "Special card already used")
+
+                    if !state.canUseSpecialCard(userId) then
+                        Seq(Action.Alert("You can not use your special card yet!"),Action.Render(state)) 
+                    else
+                        if !computeValidMoves(state, userId).contains(pos) then
+                            Seq(Action.Render(state)) 
+                        else
+                            val newSpecialCardsUsed = state.specialCardUsed + userId
+
+                            val newTurnCount = state.turnCount + 1
+                            val newPlayerHand = state.getHand(userId).tail
+
+                            val nextState =  state.copy(
+                                specialCardUsed = newSpecialCardsUsed,
+                                turnCount = newTurnCount,
+                                player1Hand = if userId == state.players._1 then newPlayerHand else state.player1Hand,
+                                player2Hand = if userId == state.players._2 then newPlayerHand else state.player2Hand,
+                                selectedPos = None,
+                                selectedHandIndex = None,
+                                currentPlayer = state.opponent(userId)
+                            )
+
+                            Seq(Action.Render(nextState))
+
                 case (GamePhase.Finished, Event.NewGame) =>
-                    // Handle NewGame event in Finished phase
-                    ???
+                    Seq(Action.Render(init(Seq(state.players._1, state.players._2))))
+
                 case _ => throw new IllegalArgumentException("Invalid event for the current game phase")
-            }
-        }
 
     override def project(state: State)(userId: UserId): View = 
         state.phase match
@@ -84,7 +126,7 @@ class Logic extends StateMachine[Event, State, View]{
                 val opponentHand = state.getHand(state.opponent(userId))
                 val isMyTurn = state.currentPlayer == userId
                 val canUseSpecial = state.canUseSpecialCard(userId)
-                val mySpecialCard = state.specialCards.get(userId)
+                val mySpecialCard = if !state.specialCardUsed.contains(userId) then state.specialCards.get(userId) else None
                 val validMoves: Set[Position] = computeValidMoves(state, userId)
                 
                 View.Playing(
@@ -150,6 +192,4 @@ class Logic extends StateMachine[Event, State, View]{
         
         else //if not my turn to play => no moves possible
             Set.empty
-    
-    
-}
+            
