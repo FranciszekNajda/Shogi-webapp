@@ -60,16 +60,72 @@ class Logic extends StateMachine[Event, State, View]:
                         )))
 
                 case (GamePhase.Playing, Event.ClickCell(pos)) => 
+                    val validMoves = computeValidMoves(state, userId)
                     if (state.selectedHandIndex.isDefined) then
-                        if !computeValidMoves(state, userId).contains(pos) then
+                        if !validMoves.contains(pos) then
                             Seq(Action.Render(state))
                         else 
-                            ???
+                            val index = state.selectedHandIndex.get
+                            val card = state.getHand(state.currentPlayer)(index)
+                            val player1Hand = 
+                                if state.currentPlayer == state.players._1 then 
+                                    (for (i <- 0 until state.player1Hand.size if i != index) yield state.player1Hand(i)).toList
+                                else 
+                                    state.player1Hand
+                            val player2Hand = 
+                                if state.currentPlayer == state.players._2 then 
+                                    (for (i <- 0 until state.player2Hand.size if i != index) yield state.player2Hand(i)).toList
+                                else 
+                                    state.player2Hand
+
+                            Seq(Action.Render(state.copy(
+                                board = state.board.place(pos, card),
+                                currentPlayer = state.opponent(state.currentPlayer),
+                                player1Hand = player1Hand,
+                                player2Hand = player2Hand,
+                                turnCount = if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount,
+                                selectedHandIndex = None,
+                                selectedPos = None
+                            )))  
                     else if (state.selectedPos.isDefined) then
-                        if !computeValidMoves(state, userId).contains(pos) then
+                        if !validMoves.contains(pos) then
                             Seq(Action.Render(state)) 
                         else
-                        ???
+                            val sourcePos = state.selectedPos.get
+                            val card = state.board(sourcePos).get
+                            if state.board.isEmpty(pos) then
+                                Seq(Action.Render(state.copy(
+                                    board = state.board.move(sourcePos, pos),
+                                    currentPlayer = state.opponent(state.currentPlayer),
+                                    turnCount = if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount,
+                                    selectedHandIndex = None,
+                                    selectedPos = None,
+                                    phase = GamePhase.Playing,
+                                    winner = None
+                                )))
+                            else
+                                //left winning condition => check if is in check and if opponent can move
+                                val oppCard =  state.board(pos).get
+                                val player1Hand = 
+                                    if state.currentPlayer == state.players._1 then 
+                                        state.player1Hand :+ oppCard
+                                    else 
+                                        state.player1Hand
+                                val player2Hand = 
+                                    if state.currentPlayer == state.players._2 then 
+                                        state.player2Hand :+ oppCard
+                                    else 
+                                        state.player2Hand
+                                Seq(Action.Render(state.copy(
+                                    board = state.board.remove(pos).move(sourcePos, pos),
+                                    currentPlayer = state.opponent(state.currentPlayer),
+                                    player1Hand = player1Hand,
+                                    player2Hand = player2Hand,
+                                    turnCount = if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount,
+                                    selectedHandIndex = None,
+                                    selectedPos = None
+                                )))
+
                     else if (state.board(pos).isDefined && state.board(pos).get.owner != userId) then
                         Seq(Action.Render(state)) 
                     else
@@ -79,8 +135,8 @@ class Logic extends StateMachine[Event, State, View]:
                     // Handle ClickHandCard event in Playing phase
                     if (index < 0 || index >= state.getHand(userId).length) then
                         Seq(Action.Render(state)) 
-                    else
-                        ??? 
+                    else 
+                        Seq(Action.Render(state.copy(selectedHandIndex = Some(index))))                 
 
                 case (GamePhase.Playing, Event.PlaceSpecialCard(pos)) =>
                     require(!state.specialCardUsed.contains(userId), "Special card already used")
