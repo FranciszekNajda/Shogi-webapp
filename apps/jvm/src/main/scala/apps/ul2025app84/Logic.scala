@@ -79,15 +79,23 @@
                                     else 
                                         state.player2Hand
 
-                                Seq(Action.Render(state.copy(
-                                    board = state.board.place(pos, card),
-                                    currentPlayer = state.opponent(state.currentPlayer),
-                                    player1Hand = player1Hand,
-                                    player2Hand = player2Hand,
-                                    turnCount = if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount,
-                                    selectedHandIndex = None,
-                                    selectedPos = None
-                                )))  
+                                val tempState = state.copy(
+                                        board = state.board.place(pos, card),
+                                        currentPlayer = state.opponent(state.currentPlayer),
+                                        player1Hand = player1Hand,
+                                        player2Hand = player2Hand,
+                                        turnCount = if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount,
+                                        selectedHandIndex = None,
+                                        selectedPos = None
+                                )
+                                if didLose(tempState, tempState.currentPlayer) then
+                                    Seq(Action.Render(tempState.copy(
+                                        phase = GamePhase.Finished,
+                                        winner = Some(tempState.opponent(tempState.currentPlayer))
+                                    )))
+                                else
+                                    Seq(Action.Render(tempState))
+
                         else if (state.selectedPos.isDefined) then
                             if !validMoves.contains(pos) then
                                 Seq(Action.Render(state)) 
@@ -177,7 +185,7 @@
 
                                 val newBoard = state.board.place(pos, Card(state.specialCards(userId), userId))
 
-                                val nextState =  state.copy(
+                                val tempState = state.copy(
                                     specialCardUsed = newSpecialCardsUsed,
                                     turnCount = newTurnCount,
                                     player1Hand = if userId == state.players._1 then newPlayerHand else state.player1Hand,
@@ -188,7 +196,13 @@
                                     currentPlayer = state.opponent(userId)
                                 )
 
-                                Seq(Action.Render(nextState))
+                                if didLose(tempState, tempState.currentPlayer) then
+                                    Seq(Action.Render(tempState.copy(
+                                        phase = GamePhase.Finished,
+                                        winner = Some(tempState.opponent(tempState.currentPlayer))
+                                    )))
+                                else
+                                    Seq(Action.Render(tempState))
 
                     case (GamePhase.Finished, Event.NewGame) =>
                         Seq(Action.Render(init(Seq(state.players._1, state.players._2))))
