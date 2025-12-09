@@ -306,13 +306,6 @@ class Logic extends StateMachine[Event, State, View]:
             else pos.row == 3
         )
         
-        if !myLionExists then
-            true
-        else if opponentReachedEnd && !state.isInCheck(opponent)._1 then
-            true
-        else if !hasLegalMoves(state, userId) then 
-            true
-        else 
-            false
-
-            
+        !myLionExists || 
+            (opponentReachedEnd && !state.isInCheck(opponent)._1) || 
+            !hasLegalMoves(state, userId)
