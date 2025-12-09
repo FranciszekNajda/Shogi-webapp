@@ -94,7 +94,7 @@ class Logic extends StateMachine[Event, State, View]:
                             val sourcePos = state.selectedPos.get
                             val card = state.board(sourcePos).get
                             if state.board.isEmpty(pos) then
-                                Seq(Action.Render(state.copy(
+                                val tempState = state.copy(
                                     board = state.board.move(sourcePos, pos),
                                     currentPlayer = state.opponent(state.currentPlayer),
                                     turnCount = if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount,
@@ -102,21 +102,28 @@ class Logic extends StateMachine[Event, State, View]:
                                     selectedPos = None,
                                     phase = GamePhase.Playing,
                                     winner = None
-                                )))
+                                )
+                                if didLose(tempState, tempState.currentPlayer) then
+                                    Seq(Action.Render(tempState.copy(
+                                        phase = GamePhase.Finished,
+                                        winner = Some(tempState.opponent(tempState.currentPlayer))
+                                    )))
+                                else
+                                    Seq(Action.Render(tempState))
                             else
-                                //left winning condition => check if is in check and if opponent can move
                                 val oppCard =  state.board(pos).get
                                 val player1Hand = 
                                     if state.currentPlayer == state.players._1 then 
-                                        state.player1Hand :+ oppCard
+                                        state.player1Hand :+ Card(oppCard.cardType, state.currentPlayer)
                                     else 
                                         state.player1Hand
                                 val player2Hand = 
                                     if state.currentPlayer == state.players._2 then 
-                                        state.player2Hand :+ oppCard
+                                        state.player2Hand :+ Card(oppCard.cardType, state.currentPlayer)
                                     else 
                                         state.player2Hand
-                                Seq(Action.Render(state.copy(
+
+                                val tempState = state.copy(
                                     board = state.board.remove(pos).move(sourcePos, pos),
                                     currentPlayer = state.opponent(state.currentPlayer),
                                     player1Hand = player1Hand,
@@ -124,12 +131,17 @@ class Logic extends StateMachine[Event, State, View]:
                                     turnCount = if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount,
                                     selectedHandIndex = None,
                                     selectedPos = None
-                                )))
+                                )
+                                if didLose(tempState, tempState.currentPlayer) then
+                                    Seq(Action.Render(tempState.copy(
+                                        phase = GamePhase.Finished,
+                                        winner = Some(tempState.opponent(tempState.currentPlayer))
+                                    )))
+                                else
+                                    Seq(Action.Render(tempState))
 
-                    else if (state.board(pos).isDefined && state.board(pos).get.owner != userId) then
-                        Seq(Action.Render(state)) 
                     else
-                       ???
+                        Seq(Action.Render(state)) 
 
                 case (GamePhase.Playing, Event.ClickHandCard(index)) =>
                     // Handle ClickHandCard event in Playing phase
@@ -248,4 +260,51 @@ class Logic extends StateMachine[Event, State, View]:
         
         else //if not my turn to play => no moves possible
             Set.empty
+
+    private def hasLegalMoves(state: State, player: UserId): Boolean =
+        val boardMoves = state.board.playerPieces(player).exists((startPos, card) =>
+            state.authorizedMoves(card).exists(dir =>
+                startPos.move(dir) match
+                    case None => false
+                    case Some(target) =>
+                        val isTargetValid = state.board(target) match
+                            case Some(c) => c.owner != player
+                            case None => true
+                        isTargetValid && !state.willBeInCheck(startPos, target)
+            )
+        )
+
+        lazy val handMoves = if state.getHand(player).isEmpty then false else 
+            val emptySpots = state.board.emptyPositions
+            emptySpots.exists(pos =>
+                state.getHand(player).exists(card =>
+                    val nextBoard = state.board.place(pos, card)
+                    val nextState = state.copy(board = nextBoard)
+                    !nextState.isInCheck(player)._1
+                )
+            )
+        
+        boardMoves || handMoves
+
+    private def didLose(state: State, userId: UserId): Boolean =
+        require(state.phase == GamePhase.Playing, "Not in playing phase")
+
+        val myLionExists = state.board.findLion(userId).isDefined
+
+        val opponent = state.opponent(userId)
+        val oppLionPos = state.board.findLion(opponent)
+        val opponentReachedEnd = oppLionPos.exists(pos =>
+            if opponent == state.players._1 then pos.row == 0
+            else pos.row == 3
+        )
+        
+        if !myLionExists then
+            true
+        else if opponentReachedEnd && !state.isInCheck(opponent)._1 then
+            true
+        else if !hasLegalMoves(state, userId) then 
+            true
+        else 
+            false
+
             
