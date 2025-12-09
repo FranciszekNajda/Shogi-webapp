@@ -69,7 +69,15 @@ case class Board(cells: Map[Position, Card]):
   def move(from: Position, to: Position): Board =
     require(cells.contains(from), s"No card at position $from")
     val card = cells(from)
-    Board(cells - from + (to -> card))
+    card.cardType match
+      case CardType.Chick => 
+        if to.row == 0 || to.row == 3 then
+          Board(cells - from + (to -> card.promote))
+        else
+          Board(cells - from + (to -> card))
+      case _ => Board(cells - from + (to -> card))
+    
+    
   
   def emptyPositions: List[Position] =
     (for r <- 0 until 4; c <- 0 until 3 if isEmpty(Position(r, c)) yield Position(r, c)).toList

@@ -114,12 +114,20 @@ class Logic extends StateMachine[Event, State, View]:
                                 val oppCard =  state.board(pos).get
                                 val player1Hand = 
                                     if state.currentPlayer == state.players._1 then 
-                                        state.player1Hand :+ Card(oppCard.cardType, state.currentPlayer)
+                                        state.player1Hand :+ {
+                                            oppCard.cardType match
+                                                case CardType.Chicken => Card(CardType.Chick, state.currentPlayer)
+                                                case _ => Card(oppCard.cardType, state.currentPlayer)
+                                        }
                                     else 
                                         state.player1Hand
                                 val player2Hand = 
                                     if state.currentPlayer == state.players._2 then 
-                                        state.player2Hand :+ Card(oppCard.cardType, state.currentPlayer)
+                                        state.player2Hand :+ {
+                                            oppCard.cardType match
+                                                case CardType.Chicken => Card(CardType.Chick, state.currentPlayer)
+                                                case _ => Card(oppCard.cardType, state.currentPlayer)
+                                        }
                                     else 
                                         state.player2Hand
 
