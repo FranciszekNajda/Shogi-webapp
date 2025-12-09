@@ -181,7 +181,7 @@
                                 val newSpecialCardsUsed = state.specialCardUsed + userId
 
                                 val newTurnCount = if(state.currentPlayer == state.players._2) then state.turnCount + 1 else state.turnCount
-                                val newPlayerHand = state.getHand(userId).tail
+                                val newPlayerHand = state.getHand(userId).drop(1)
 
                                 val newBoard = state.board.place(pos, Card(state.specialCards(userId), userId))
 
