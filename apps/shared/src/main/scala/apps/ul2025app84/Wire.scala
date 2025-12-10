@@ -40,7 +40,8 @@ object Wire extends AppWire[Event, View]:
                     )
                 case Playing(board, myHand, opponentHand, 
                             selectedPos, selectedHandIndex, validMoves, 
-                            isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
+                            isMyTurn, turnCount, canUseSpecial, mySpecialCard,
+                            myTimeMs, opponentTimeMs) =>
                             Obj("type" -> "Playing", 
                             "board" -> encodeBoard(board), 
                             "myHand" -> Arr.from(myHand.map(encodeCard)),
@@ -51,7 +52,9 @@ object Wire extends AppWire[Event, View]:
                             "isMyTurn" -> Bool(isMyTurn),
                             "turnCount" -> Num(turnCount),
                             "canUseSpecial" -> Bool(canUseSpecial),
-                            "mySpecialCard" -> mySpecialCard.map(encodeCardType).getOrElse(Null)
+                            "mySpecialCard" -> mySpecialCard.map(encodeCardType).getOrElse(Null),
+                            "myTimeMs" -> Num(myTimeMs.toDouble),
+                            "opponentTimeMs" -> Num(opponentTimeMs.toDouble)
                             )
 
                 case Finished(winner) => Obj("type" -> "Finished", "winner" -> winner.map(Str(_)).getOrElse(Null))
@@ -70,13 +73,15 @@ object Wire extends AppWire[Event, View]:
                                             if json("selectedPos").isNull then None 
                                             else Some(Position(json("selectedPos")("row").num.toInt, json("selectedPos")("col").num.toInt)),
                                             if json("selectedHandIndex").isNull then None
-                                            else  Some(json("selectedHandIndex").num.toInt),
+                                            else Some(json("selectedHandIndex").num.toInt),
                                             json("validMoves").arr.map(pos => Position(pos("row").num.toInt, pos("col").num.toInt)).toSet,
                                             json("isMyTurn").bool,
                                             json("turnCount").num.toInt,
                                             json("canUseSpecial").bool,
                                             if json("mySpecialCard").isNull then None
-                                            else Some(decodeCardType(json("mySpecialCard").str))
+                                            else Some(decodeCardType(json("mySpecialCard").str)),
+                                            json("myTimeMs").num.toLong,
+                                            json("opponentTimeMs").num.toLong
                                             )
                     case "Finished" => Finished(if json("winner").isNull then None else Some(json("winner").str))
             }
@@ -113,5 +118,3 @@ object Wire extends AppWire[Event, View]:
         Board(jsonBoard.arr.map(cell => 
             (Position(cell("row").num.toInt, cell("col").num.toInt), decodeCard(cell("card"))))
             .toMap)
-
-

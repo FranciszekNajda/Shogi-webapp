@@ -1,7 +1,7 @@
 package apps.ul2025app84
 
 import cs214.webapp.*
-import cs214.webapp.server.StateMachine
+import cs214.webapp.server.ClockDrivenStateMachine
 import scala.util.Try
 
 /**
@@ -10,8 +10,9 @@ import scala.util.Try
  * A two-player strategy game on a 4x3 board where each player tries to
  * capture the opponent's Lion or reach the opponent's back row with their own Lion.
  * Players choose a special card at game start that can be deployed from hand.
+ * Each player has a 10-minute clock at the end of which they loose.
  */
-class Logic extends StateMachine[Event, State, View]:
+class Logic extends ClockDrivenStateMachine[Event, State, View]:
 
     override val appInfo: AppInfo = AppInfo(
         id = "ul2025app84",
@@ -20,7 +21,13 @@ class Logic extends StateMachine[Event, State, View]:
         year = 2025
     )
 
-    val wire = apps.ul2025app84.Wire
+    override val clockDrivenWire = apps.ul2025app84.Wire
+
+    // Tick every second
+    override val clockPeriodMs: Int = 1000
+
+    // 10 minutes in milliseconds
+    val initialTimeMs: Long = 10 * 60 * 1000
 
     val availableSpecialCards: Set[CardType] = Set(CardType.Elephant, CardType.Giraffe, CardType.Chick)
 
@@ -39,35 +46,59 @@ class Logic extends StateMachine[Event, State, View]:
             specialCards = Map.empty,
             specialCardUsed = Set.empty,
             phase = GamePhase.ChoosingSpecial,
-            winner = None
-        ).ensuring(s => 
-            s.phase == GamePhase.ChoosingSpecial && 
-            s.board.cells.size == 8 &&
-            s.player1Hand.isEmpty && s.player2Hand.isEmpty,
-            "Initial state invariants violated"
+            winner = None,
+            player1TimeMs = initialTimeMs,
+            player2TimeMs = initialTimeMs
         )
 
     // State Transitions 
-    override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] =
+    override def transition(state: State)(userId: UserId, event: Either[Tick, Event]): Try[Seq[Action[State]]] =
         Try:
-            (state.phase, event) match
-                case (GamePhase.ChoosingSpecial, Event.ChooseSpecialCard(cardType)) =>
-                    handleChooseSpecialCard(state, userId, cardType)
+            event match
+                case Left(_) => handleTick(state)
+                case Right(gameEvent) => handleGameEvent(state, userId, gameEvent)
 
-                case (GamePhase.Playing, Event.ClickCell(pos)) =>
-                    handleClickCell(state, userId, pos)
+    // Clock tick handler
+    private def handleTick(state: State): Seq[Action[State]] =
+        state.phase match
+            case GamePhase.Playing =>
+                val currentTime = state.getTimeMs(state.currentPlayer)
+                val newTime = currentTime - clockPeriodMs
 
-                case (GamePhase.Playing, Event.ClickHandCard(index)) =>
-                    handleClickHandCard(state, userId, index)
+                if newTime <= 0 then
+                    Seq(Action.Render(state
+                        .updateTime(state.currentPlayer, 0)
+                        .copy(
+                            phase = GamePhase.Finished,
+                            winner = Some(state.opponent(state.currentPlayer))
+                        )
+                    ))
+                else
+                    Seq(Action.Render(state.updateTime(state.currentPlayer, newTime)))
 
-                case (GamePhase.Playing, Event.PlaceSpecialCard(pos)) =>
-                    handlePlaceSpecialCard(state, userId, pos)
+            case _ =>
+                Seq(Action.Render(state))
 
-                case (GamePhase.Finished, Event.NewGame) =>
-                    Seq(Action.Render(init(Seq(state.players._1, state.players._2))))
+    // Game event handler
+    private def handleGameEvent(state: State, userId: UserId, event: Event): Seq[Action[State]] =
+        (state.phase, event) match
+            case (GamePhase.ChoosingSpecial, Event.ChooseSpecialCard(cardType)) =>
+                handleChooseSpecialCard(state, userId, cardType)
 
-                case _ =>
-                    throw new IllegalArgumentException("Invalid event for the current game phase")
+            case (GamePhase.Playing, Event.ClickCell(pos)) =>
+                handleClickCell(state, userId, pos)
+
+            case (GamePhase.Playing, Event.ClickHandCard(index)) =>
+                handleClickHandCard(state, userId, index)
+
+            case (GamePhase.Playing, Event.PlaceSpecialCard(pos)) =>
+                handlePlaceSpecialCard(state, userId, pos)
+
+            case (GamePhase.Finished, Event.NewGame) =>
+                Seq(Action.Render(init(Seq(state.players._1, state.players._2))))
+
+            case _ =>
+                throw new IllegalArgumentException("Invalid event for the current game phase")
 
     // Event Handlers 
 
@@ -227,7 +258,6 @@ class Logic extends StateMachine[Event, State, View]:
 
             case GamePhase.Playing =>
                 val opponent = state.opponent(userId)
-                // Hide opponent's special card (first in hand) if not yet used
                 val visibleOpponentHand =
                     if !state.specialCardUsed.contains(opponent) then state.getHand(opponent).drop(1)
                     else state.getHand(opponent)
@@ -242,7 +272,9 @@ class Logic extends StateMachine[Event, State, View]:
                     isMyTurn = state.currentPlayer == userId,
                     turnCount = state.turnCount,
                     canUseSpecial = state.canUseSpecialCard(userId),
-                    mySpecialCard = if !state.specialCardUsed.contains(userId) then state.specialCards.get(userId) else None
+                    mySpecialCard = if !state.specialCardUsed.contains(userId) then state.specialCards.get(userId) else None,
+                    myTimeMs = state.getTimeMs(userId),
+                    opponentTimeMs = state.getTimeMs(opponent)
                 )
 
             case GamePhase.Finished =>

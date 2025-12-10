@@ -4,7 +4,7 @@ import cs214.webapp.*
 import cs214.webapp.utils.WebappSuite
 import scala.util.{Success, Failure}
 
-class Tests extends WebappSuite[Event, State, View]:
+class Tests extends WebappSuite[Either[Tick, Event], State, View]:
 
   val sm = Logic()
   val uid1: UserId = "alice"
@@ -13,12 +13,21 @@ class Tests extends WebappSuite[Event, State, View]:
 
   // --- HELPER: Execute transition and return the new state ---
   def next(state: State, uid: UserId, event: Event): State =
-    sm.transition(state)(uid, event) match
+    sm.transition(state)(uid, Right(event)) match
       case Success(actions) =>
         actions.collectFirst { case Action.Render(s) => s }
           .getOrElse(fail(s"Transition succeeded but produced no Render action. Actions: $actions"))
       case Failure(e) => 
         fail(s"Transition failed with exception: ${e.getMessage}")
+
+  // --- HELPER: Execute tick transition and return the new state ---
+  def tick(state: State): State =
+    sm.transition(state)(uid1, Left(Tick(System.currentTimeMillis()))) match
+      case Success(actions) =>
+        actions.collectFirst { case Action.Render(s) => s }
+          .getOrElse(fail(s"Tick transition succeeded but produced no Render action. Actions: $actions"))
+      case Failure(e) => 
+        fail(s"Tick transition failed with exception: ${e.getMessage}")
 
   // --- HELPER: Create a dummy state ---
   def makeState(
@@ -29,7 +38,9 @@ class Tests extends WebappSuite[Event, State, View]:
       phase: GamePhase = GamePhase.Playing,
       specialCards: Map[UserId, CardType] = Map.empty,
       turnCount: Int = 0,
-      specialCardUsed: Set[UserId] = Set.empty
+      specialCardUsed: Set[UserId] = Set.empty,
+      player1TimeMs: Long = 10 * 60 * 1000,
+      player2TimeMs: Long = 10 * 60 * 1000
   ): State =
     State(
       board = board,
@@ -43,7 +54,9 @@ class Tests extends WebappSuite[Event, State, View]:
       specialCards = specialCards,
       specialCardUsed = specialCardUsed,
       phase = phase,
-      winner = None
+      winner = None,
+      player1TimeMs = player1TimeMs,
+      player2TimeMs = player2TimeMs
     )
 
   // --------------------------------------------------------
@@ -55,6 +68,8 @@ class Tests extends WebappSuite[Event, State, View]:
     assert(state.phase == GamePhase.ChoosingSpecial)
     assert(state.turnCount == 0)
     assert(state.board.cells.nonEmpty)
+    assert(state.player1TimeMs == 10 * 60 * 1000)
+    assert(state.player2TimeMs == 10 * 60 * 1000)
   }
 
   test("Phase Transition: ChoosingSpecial -> Playing") {
@@ -208,7 +223,75 @@ class Tests extends WebappSuite[Event, State, View]:
     assert(state.currentPlayer == uid2, "Turn passed")
   }
 
-  //WIRES TESTS
+  // --------------------------------------------------------
+  // CLOCK TESTS
+  // --------------------------------------------------------
+
+  test("Clock: Time decrements on tick during Playing phase") {
+    val board = Board(Map(Position(1, 1) -> Card(CardType.Lion, uid1)))
+    var state = makeState(board, player1TimeMs = 60000, player2TimeMs = 60000)
+
+    state = tick(state)
+
+    assert(state.player1TimeMs == 59000, "Player 1's time should decrement by 1000ms")
+    assert(state.player2TimeMs == 60000, "Player 2's time should not change")
+  }
+
+  test("Clock: Time does not decrement during ChoosingSpecial phase") {
+    var state = sm.init(clients)
+    val initialTime = state.player1TimeMs
+
+    state = tick(state)
+
+    assert(state.player1TimeMs == initialTime, "Time should not decrement during ChoosingSpecial")
+  }
+
+  test("Clock: Time does not decrement during Finished phase") {
+    val board = Board(Map(Position(1, 1) -> Card(CardType.Lion, uid1)))
+    var state = makeState(board, phase = GamePhase.Finished, player1TimeMs = 60000)
+
+    state = tick(state)
+
+    assert(state.player1TimeMs == 60000, "Time should not decrement during Finished phase")
+  }
+
+  test("Clock: Player loses when time reaches zero") {
+    val board = Board(Map(Position(1, 1) -> Card(CardType.Lion, uid1)))
+    var state = makeState(board, player1TimeMs = 500, player2TimeMs = 60000)
+
+    state = tick(state)
+
+    assert(state.phase == GamePhase.Finished, "Game should end")
+    assert(state.winner.contains(uid2), "Player 2 should win by timeout")
+    assert(state.player1TimeMs == 0, "Player 1's time should be 0")
+  }
+
+  test("Clock: Correct player's time decrements after turn switch") {
+  val board = Board(Map(
+    Position(3, 1) -> Card(CardType.Lion, uid1),
+    Position(2, 1) -> Card(CardType.Chick, uid1),
+    Position(0, 1) -> Card(CardType.Lion, uid2),
+    Position(1, 1) -> Card(CardType.Chick, uid2)
+  ))
+  var state = makeState(board, player1TimeMs = 60000, player2TimeMs = 60000)
+
+  // Player 1 captures the Chick (not the Lion)
+  state = next(state, uid1, Event.ClickCell(Position(2, 1)))
+  state = next(state, uid1, Event.ClickCell(Position(1, 1))) // Capture Chick
+
+  assert(state.phase == GamePhase.Playing, "Game should continue after capturing Chick")
+  assert(state.currentPlayer == uid2)
+
+  // Tick should now decrement player 2's time
+  state = tick(state)
+
+  assert(state.player1TimeMs == 60000, "Player 1's time should not change")
+  assert(state.player2TimeMs == 59000, "Player 2's time should decrement")
+}
+
+  // --------------------------------------------------------
+  // WIRE TESTS
+  // --------------------------------------------------------
 
   test("Wire: Events Round-Trip") {
     // List of representative events to test
@@ -268,7 +351,9 @@ class Tests extends WebappSuite[Event, State, View]:
       isMyTurn = true,
       turnCount = 5,
       canUseSpecial = true,
-      mySpecialCard = Some(CardType.Chicken)
+      mySpecialCard = Some(CardType.Chicken),
+      myTimeMs = 300000,
+      opponentTimeMs = 450000
     )
 
     val json = Wire.viewFormat.encode(view)
@@ -290,7 +375,9 @@ class Tests extends WebappSuite[Event, State, View]:
       isMyTurn = false,
       turnCount = 0,
       canUseSpecial = false,
-      mySpecialCard = None
+      mySpecialCard = None,
+      myTimeMs = 600000,
+      opponentTimeMs = 600000
     )
 
     val json = Wire.viewFormat.encode(view)

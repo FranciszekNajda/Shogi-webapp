@@ -140,7 +140,9 @@ case class State(
   specialCards: Map[UserId, CardType],
   specialCardUsed: Set[UserId],
   phase: GamePhase,
-  winner: Option[UserId]
+  winner: Option[UserId],
+  player1TimeMs: Long,
+  player2TimeMs: Long
 ):
   
   def getHand(player: UserId): List[Card] =
@@ -196,6 +198,15 @@ case class State(
     val nextState = this.copy(board = nextBoard)
 
     nextState.isInCheck(cardToMove.owner)._1
+  
+  def getTimeMs(player: UserId): Long =
+    require(player == players._1 || player == players._2, "Invalid player")
+    if player == players._1 then player1TimeMs else player2TimeMs
+
+  def updateTime(player: UserId, newTime: Long): State =
+    require(player == players._1 || player == players._2, "Invalid player")
+    if player == players._1 then copy(player1TimeMs = newTime)
+    else copy(player2TimeMs = newTime)
 
 // ============== VIEW ==============
 
@@ -216,7 +227,9 @@ enum View:
     isMyTurn: Boolean,
     turnCount: Int,
     canUseSpecial: Boolean,
-    mySpecialCard: Option[CardType]
+    mySpecialCard: Option[CardType],
+    myTimeMs: Long,
+    opponentTimeMs: Long
   )
 
   case Finished(winner: Option[UserId])
