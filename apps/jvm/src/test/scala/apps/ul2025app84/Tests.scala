@@ -207,3 +207,94 @@ class Tests extends WebappSuite[Event, State, View]:
     assert(state.getHand(uid1).isEmpty, "Hand should be empty now")
     assert(state.currentPlayer == uid2, "Turn passed")
   }
+
+  //WIRES TESTS
+
+  test("Wire: Events Round-Trip") {
+    // List of representative events to test
+    val events = List(
+      Event.NewGame,
+      Event.ClickCell(Position(0, 0)),
+      Event.ClickCell(Position(3, 2)),
+      Event.ClickHandCard(0),
+      Event.ClickHandCard(10),
+      Event.ChooseSpecialCard(CardType.Lion),
+      Event.ChooseSpecialCard(CardType.Chicken),
+      Event.PlaceSpecialCard(Position(1, 1))
+    )
+
+    for event <- events do
+      val json = Wire.eventFormat.encode(event)
+      val decoded = Wire.eventFormat.decode(json)
+      assert(decoded == Success(event), s"Failed to round-trip event: $event")
+  }
+
+  test("Wire: View ChoosingSpecial Round-Trip") {
+    val view = View.ChoosingSpecial(
+      availableCards = List(CardType.Elephant, CardType.Giraffe),
+      iChose = true,
+      opponentChose = false
+    )
+
+    val json = Wire.viewFormat.encode(view)
+    val decoded = Wire.viewFormat.decode(json)
+    assert(decoded == Success(view))
+  }
+
+  test("Wire: View Finished Round-Trip") {
+    // Case 1: With a winner
+    val v1 = View.Finished(Some(uid1))
+    assert(Wire.viewFormat.decode(Wire.viewFormat.encode(v1)) == Success(v1))
+
+    // Case 2: No winner (Tie or Draw)
+    val v2 = View.Finished(None)
+    assert(Wire.viewFormat.decode(Wire.viewFormat.encode(v2)) == Success(v2))
+  }
+
+  test("Wire: View Playing Round-Trip (Complex Case)") {
+    // Create a complex state with all Options set to Some
+    val board = Board(Map(
+      Position(0, 0) -> Card(CardType.Lion, uid1),
+      Position(1, 1) -> Card(CardType.Chick, uid2)
+    ))
+
+    val view = View.Playing(
+      board = board,
+      myHand = List(Card(CardType.Elephant, uid1)),
+      opponentHand = List(Card(CardType.Giraffe, uid2)),
+      selectedPos = Some(Position(0, 0)),
+      selectedHandIndex = Some(1),
+      validMoves = Set(Position(0, 1), Position(1, 0)),
+      isMyTurn = true,
+      turnCount = 5,
+      canUseSpecial = true,
+      mySpecialCard = Some(CardType.Chicken)
+    )
+
+    val json = Wire.viewFormat.encode(view)
+    val decoded = Wire.viewFormat.decode(json)
+    
+    // We check that the data survived the JSON transformation intact
+    assert(decoded == Success(view), "Failed to round-trip complex Playing view")
+  }
+
+  test("Wire: View Playing Round-Trip (Empty/None Case)") {
+    // Create a state with empty lists and None values
+    val view = View.Playing(
+      board = Board(Map.empty),
+      myHand = Nil,
+      opponentHand = Nil,
+      selectedPos = None,
+      selectedHandIndex = None,
+      validMoves = Set.empty,
+      isMyTurn = false,
+      turnCount = 0,
+      canUseSpecial = false,
+      mySpecialCard = None
+    )
+
+    val json = Wire.viewFormat.encode(view)
+    val decoded = Wire.viewFormat.decode(json)
+    
+    assert(decoded == Success(view), "Failed to round-trip empty Playing view")
+  }
