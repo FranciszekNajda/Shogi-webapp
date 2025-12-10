@@ -38,32 +38,32 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                 card.cardType match
                     case CardType.Lion =>
                         Some(
-                        if card.owner == userId then "/img/lion.png"
-                        else "/img/lionUdown.png"
+                        if card.owner == userId then "static/img/lion.png"
+                        else "static/img/lionUdown.png"
                         )
 
                     case CardType.Elephant =>
                         Some(
-                        if card.owner == userId then "/img/elephant.png"
-                        else "/img/elephantUdown.png"
+                        if card.owner == userId then "static/img/elephant.png"
+                        else "static/img/elephantUdown.png"
                         )
 
                     case CardType.Giraffe =>
                         Some(
-                        if card.owner == userId then "/img/giraffe.png"
-                        else "/img/giraffeUdown.png"
+                        if card.owner == userId then "static/img/giraffe.png"
+                        else "static/img/giraffeUdown.png"
                         )
 
                     case CardType.Chick =>
                         Some(
-                        if card.owner == userId then "/img/chick.png"
-                        else "/img/chickUdown.png"
+                        if card.owner == userId then "static/img/chick.png"
+                        else "static/img/chickUdown.png"
                         )
 
                     case CardType.Chicken =>
                         Some(
-                        if card.owner == userId then "/img/chicken.png"
-                        else "/img/chickenUdown.png"
+                        if card.owner == userId then "static/img/chicken.png"
+                        else "static/img/chickenUdown.png"
                         )
                     case null => None
             case None => None
@@ -77,12 +77,12 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                 val cells = board.cells
                 val cellValue = cells.get(currentPosition)
                 val isHightlighted = if (selectedPos.contains(currentPosition) || validMoves.contains(currentPosition)) then " highlighted"
-                                     else {
+                                    else {
                                         board.findLion(userId) match
                                             case Some(pos) => if (isUsersLionInCheck(userId) && pos == currentPosition) then " checkhighlighted"
                                                               else ""
                                             case None => ""
-                                     }
+                                    }
                                      
                 div(
                     cls:= "cell" + isHightlighted,
@@ -108,53 +108,73 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
         view match
             case View.Playing(_, myHand, _, _, selectedHandIndex, _, isMyTurn, _, _, _) =>
                 div(
-                cls := "hand ally-hand",
-                h3("Your hand"),
-                if myHand.isEmpty then
-                    p(cls := "empty-hand", "No pieces in hand")
-                else
-                    div(
-                    cls := "hand-cards",
-                    myHand.zipWithIndex.map { (card, idx) =>
-                        val isSelected = selectedHandIndex.contains(idx)
-                        val cssSel     = if isSelected then " selected" else ""
-                        val imgOpt     = renderCard(Some(card), userId)
+                    cls := "hand ally-hand",
+                    h3("Your hand"),
+                    if myHand.isEmpty then
+                        p(cls := "empty-hand", "No pieces in hand")
+                    else
                         div(
-                        cls := "hand-card" + cssSel,
-                        if isMyTurn then
-                            onclick := { (_: dom.MouseEvent) =>
-                            sendEvent(Event.ClickHandCard(idx))
-                            }
-                        else
-                            frag(),
-                        imgOpt.map(path => img(cls := "piece", src := path, alt := "piece")),
-                        span(cls := "piece-name", card.cardType.toString)
-                        )}
-                    )
+                            cls := "hand-cards",
+                            myHand.zipWithIndex.map { (card, idx) =>
+                                val isSelected = selectedHandIndex.contains(idx)
+                                val cssSel     = if isSelected then " selected" else ""
+                                val imgOpt     = renderCard(Some(card), userId)
+                                div(
+                                    cls := "hand-card" + cssSel,
+                                    if isMyTurn then
+                                        onclick := { (_: dom.MouseEvent) =>
+                                        sendEvent(Event.ClickHandCard(idx))
+                                        }
+                                    else
+                                        frag(),
+                                        imgOpt.map(path => img(cls := "piece", src := path, alt := "piece")),
+                                        span(cls := "piece-name", card.cardType.toString)
+                                )}
+                        )
                 )
             case _ =>
                 div(cls := "hand ally-hand")
 
     private def renderHandOpponent(view: View): Frag =
         view match
-            case View.Playing(_, _, opponentHand, _, _, _, _, _, _, _) =>
-                div(
-                    cls := "hand opponent-hand",
-                    h3("Opponent's hand"),
-                    if opponentHand.isEmpty then
-                        p(cls := "empty-hand", "No pieces in hand")
-                    else
-                        div(
+            case View.Playing(_, _, opponentHand, _, _, _, _, _, _, mySpecialCard) =>
+            // On veut masquer UNE seule carte spéciale dans la main adverse
+            var hiddenAlready = false
+
+            div(
+                cls := "hand opponent-hand",
+                h3("Opponent's hand"),
+                if opponentHand.isEmpty then
+                    p(cls := "empty-hand", "No pieces in hand")
+                else
+                    div(
                         cls := "hand-cards",
                         opponentHand.map { card =>
-                            val imgOpt = renderCard(Some(card), userId)
-                            div(
-                                cls := "hand-card opp",
-                                imgOpt.map(path => img(cls := "piece", src := path, alt := "piece")),
-                                span(cls := "piece-name", card.cardType.toString)
-                            )}
-                        )
-                )
+                        // Est-ce que cette carte doit être cachée ?
+                        val shouldHide =
+                            mySpecialCard.isDefined &&
+                            !hiddenAlready &&
+                            card.cardType == mySpecialCard.get
+
+                        if shouldHide then
+                            // On ne cachera que la première carte qui matche
+                            hiddenAlready = true
+
+                        // Choix de l'image et du label
+                        val (imgOpt, label) =
+                            if shouldHide then
+                            (Some("/img/special_card_hidden.png"), "hidden piece")
+                            else
+                            (renderCard(Some(card), userId), card.cardType.toString)
+
+                        div(
+                            cls := "hand-card opp",
+                            imgOpt.map(path => img(cls := "piece", src := path, alt := "piece")),
+                            span(cls := "piece-name", label)
+                        )}
+                    )
+            )
+
             case _ =>
                 div(cls := "hand opponent-hand")
     
