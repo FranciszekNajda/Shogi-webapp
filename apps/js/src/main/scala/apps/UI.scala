@@ -40,6 +40,10 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                         Some(
                         if card.owner == userId then "static/img/lion.png"
                         else "static/img/lionUdown.png"
+=======
+                        if card.owner == userId then "/static/img/lion.png"
+                        else "/static/img/lionUdown.png"
+>>>>>>> 20d0c080c832e97689507a88fe5886c6c0a163ee
                         )
 
                     case CardType.Elephant =>
