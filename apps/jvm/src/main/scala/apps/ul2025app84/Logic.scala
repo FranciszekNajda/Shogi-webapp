@@ -1,330 +1,369 @@
-    package apps.ul2025app84
+package apps.ul2025app84
 
-    import cs214.webapp.* 
-    import cs214.webapp.server.StateMachine
-    import scala.util.Try
+import cs214.webapp.*
+import cs214.webapp.server.StateMachine
+import scala.util.Try
 
-    class Logic extends StateMachine[Event, State, View]:
-        override val appInfo: AppInfo = AppInfo(
-            id = "ul2025app84",
-            name = "KAWAYNE SHOGI",
-            description = "Small version of shogi where each player moves a card on a 4x3 board trying to capture the opponent's Lion.",
-            year = 2025
+/**
+ * Game logic for KAWAYNE SHOGI (Dobutsu Shogi variant).
+ *
+ * A two-player strategy game on a 4x3 board where each player tries to
+ * capture the opponent's Lion or reach the opponent's back row with their own Lion.
+ * Players choose a special card at game start that can be deployed from hand.
+ */
+class Logic extends StateMachine[Event, State, View]:
+
+    override val appInfo: AppInfo = AppInfo(
+        id = "ul2025app84",
+        name = "KAWAYNE SHOGI",
+        description = "Small version of shogi where each player moves a card on a 4x3 board trying to capture the opponent's Lion.",
+        year = 2025
+    )
+
+    val wire = apps.ul2025app84.Wire
+
+    val availableSpecialCards: Set[CardType] = Set(CardType.Elephant, CardType.Giraffe, CardType.Chick)
+
+    // Initialization 
+    override def init(clients: Seq[UserId]): State =
+        val (player1, player2) = (clients(0), clients(1))
+        State(
+            board = Board.initial(player1, player2),
+            players = (player1, player2),
+            currentPlayer = player1,
+            player1Hand = List.empty,
+            player2Hand = List.empty,
+            selectedPos = None,
+            selectedHandIndex = None,
+            turnCount = 0,
+            specialCards = Map.empty,
+            specialCardUsed = Set.empty,
+            phase = GamePhase.ChoosingSpecial,
+            winner = None
+        ).ensuring(s => 
+            s.phase == GamePhase.ChoosingSpecial && 
+            s.board.cells.size == 8 &&
+            s.player1Hand.isEmpty && s.player2Hand.isEmpty,
+            "Initial state invariants violated"
         )
 
-        val wire = apps.ul2025app84.Wire
+    // State Transitions 
+    override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] =
+        Try:
+            (state.phase, event) match
+                case (GamePhase.ChoosingSpecial, Event.ChooseSpecialCard(cardType)) =>
+                    handleChooseSpecialCard(state, userId, cardType)
 
-        val availableSpecialCards: Set[CardType] = Set(CardType.Elephant, CardType.Giraffe, CardType.Chick)
+                case (GamePhase.Playing, Event.ClickCell(pos)) =>
+                    handleClickCell(state, userId, pos)
 
-        override def init(clients: Seq[UserId]): State =
-            val player1 = clients(0)
-            val player2 = clients(1)
+                case (GamePhase.Playing, Event.ClickHandCard(index)) =>
+                    handleClickHandCard(state, userId, index)
 
-            val board: Board = Board.initial(player1, player2)
-            val players: (UserId, UserId) = (player1, player2)
-            val currentPlayer: UserId = player1
-            val player1Hand: List[Card] = List.empty
-            val player2Hand: List[Card] = List.empty
-            val selectedPos: Option[Position] = None
-            val selectedHandIndex: Option[Int] = None
-            val turnCount: Int = 0
-            val specialCards: Map[UserId, CardType] = Map.empty 
-            val specialCardUsed: Set[UserId] = Set.empty
-            val phase: GamePhase = GamePhase.ChoosingSpecial
-            val winner: Option[UserId] = None
+                case (GamePhase.Playing, Event.PlaceSpecialCard(pos)) =>
+                    handlePlaceSpecialCard(state, userId, pos)
 
-            State(board, players, currentPlayer, player1Hand, player2Hand, selectedPos, selectedHandIndex, 
-                    turnCount, specialCards, specialCardUsed, phase, winner)
+                case (GamePhase.Finished, Event.NewGame) =>
+                    Seq(Action.Render(init(Seq(state.players._1, state.players._2))))
 
-        override def transition(state: State)(userId: UserId, event: Event): Try[Seq[Action[State]]] = 
-            Try: 
-                (state.phase,event) match 
+                case _ =>
+                    throw new IllegalArgumentException("Invalid event for the current game phase")
 
-                    case (GamePhase.ChoosingSpecial, Event.ChooseSpecialCard(cardType)) => 
-                        require(availableSpecialCards.contains(cardType), "Invalid special card choice")
+    // Event Handlers 
 
-                        if(state.specialCards.contains(userId)) then
-                            Seq(Action.Alert("You have already chosen your special card."), Action.Render(state))
-                        else
-                            val newSpecialCards = state.specialCards + (userId -> cardType) 
-                            val newPlayerHand = Card(cardType, userId) :: state.getHand(userId)
+    /** Handles special card selection during the ChoosingSpecial phase. */
+    private def handleChooseSpecialCard(state: State, userId: UserId, cardType: CardType): Seq[Action[State]] =
+        require(availableSpecialCards.contains(cardType), "Invalid special card choice")
 
-                            val allChose = newSpecialCards.size == 2
+        if state.specialCards.contains(userId) then
+            Seq(Action.Alert("You have already chosen your special card."), Action.Render(state))
+        else
+            val newSpecialCards = state.specialCards + (userId -> cardType)
+            val newHand = Card(cardType, userId) :: state.getHand(userId)
+            val allChose = newSpecialCards.size == 2
 
-                            val newPhase = if allChose then GamePhase.Playing else GamePhase.ChoosingSpecial
+            Seq(Action.Render(state.copy(
+                specialCards = newSpecialCards,
+                player1Hand = if userId == state.players._1 then newHand else state.player1Hand,
+                player2Hand = if userId == state.players._2 then newHand else state.player2Hand,
+                phase = if allChose then GamePhase.Playing else GamePhase.ChoosingSpecial
+            ).ensuring(s => 
+                s.specialCards.contains(userId) && 
+                s.getHand(userId).headOption.exists(_.cardType == cardType),
+                "Special card selection postcondition failed"
+            )))
 
-                            Seq(Action.Render(state.copy(
-                                specialCards = newSpecialCards,
-                                player1Hand = if userId == state.players._1 then newPlayerHand else state.player1Hand,
-                                player2Hand = if userId == state.players._2 then newPlayerHand else state.player2Hand,
-                                phase = newPhase
-                            )))
+    /** Handles cell clicks: selecting pieces, moving, or dropping from hand. */
+    private def handleClickCell(state: State, userId: UserId, pos: Position): Seq[Action[State]] =
+        if state.currentPlayer != userId then
+            Seq(Action.Render(state))
+        else
+            val validMoves = computeValidMoves(state, userId)
 
-                    case (GamePhase.Playing, Event.ClickCell(pos)) => 
-                        val validMoves = computeValidMoves(state, userId)
-                        if (state.selectedHandIndex.isDefined) then
-                            if !validMoves.contains(pos) then
-                                Seq(Action.Render(state))
-                            else 
-                                val index = state.selectedHandIndex.get
-                                val card = state.getHand(state.currentPlayer)(index)
-                                val player1Hand = 
-                                    if state.currentPlayer == state.players._1 then 
-                                        (for (i <- 0 until state.player1Hand.size if i != index) yield state.player1Hand(i)).toList
-                                    else 
-                                        state.player1Hand
-                                val player2Hand = 
-                                    if state.currentPlayer == state.players._2 then 
-                                        (for (i <- 0 until state.player2Hand.size if i != index) yield state.player2Hand(i)).toList
-                                    else 
-                                        state.player2Hand
+            if state.selectedHandIndex.isDefined then
+                handleDropFromHand(state, pos, validMoves)
+            else if state.selectedPos.isDefined then
+                handleMoveFromBoard(state, pos, validMoves)
+            else if state.board(pos).exists(_.owner == state.currentPlayer) then
+                Seq(Action.Render(state.copy(selectedPos = Some(pos), selectedHandIndex = None)))
+            else
+                Seq(Action.Render(state))
 
-                                val tempState = state.copy(
-                                        board = state.board.place(pos, card),
-                                        currentPlayer = state.opponent(state.currentPlayer),
-                                        player1Hand = player1Hand,
-                                        player2Hand = player2Hand,
-                                        turnCount = if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount,
-                                        selectedHandIndex = None,
-                                        selectedPos = None
-                                )
-                                if didLose(tempState, tempState.currentPlayer) then
-                                    Seq(Action.Render(tempState.copy(
-                                        phase = GamePhase.Finished,
-                                        winner = Some(tempState.opponent(tempState.currentPlayer))
-                                    )))
-                                else
-                                    Seq(Action.Render(tempState))
+    /** Handles dropping a card from hand onto the board. */
+    private def handleDropFromHand(state: State, pos: Position, validMoves: Set[Position]): Seq[Action[State]] =
+        if !validMoves.contains(pos) then
+            Seq(Action.Render(state))
+        else
+            val index = state.selectedHandIndex.get
+            val card = state.getHand(state.currentPlayer)(index)
+            val isP1 = state.currentPlayer == state.players._1
+            val originalHandSize = state.getHand(state.currentPlayer).size
+            val newState = state.copy(
+                board = state.board.place(pos, card),
+                currentPlayer = state.opponent(state.currentPlayer),
+                player1Hand = removeFromHandAt(state.player1Hand, index, isP1),
+                player2Hand = removeFromHandAt(state.player2Hand, index, !isP1),
+                turnCount = incrementTurnIfPlayer2(state),
+                selectedHandIndex = None,
+                selectedPos = None
+            ).ensuring(s => 
+                !s.board.isEmpty(pos) &&
+                s.getHand(state.currentPlayer).size == originalHandSize - 1,
+                "Drop postcondition failed"
+            )
+            checkForGameEnd(newState)
 
-                        else if (state.selectedPos.isDefined) then
-                            if !validMoves.contains(pos) then
-                                Seq(Action.Render(state)) 
-                            else
-                                val sourcePos = state.selectedPos.get
-                                val card = state.board(sourcePos).get
-                                if state.board.isEmpty(pos) then
-                                    val tempState = state.copy(
-                                        board = state.board.move(sourcePos, pos),
-                                        currentPlayer = state.opponent(state.currentPlayer),
-                                        turnCount = if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount,
-                                        selectedHandIndex = None,
-                                        selectedPos = None,
-                                        phase = GamePhase.Playing,
-                                        winner = None
-                                    )
-                                    if didLose(tempState, tempState.currentPlayer) then
-                                        Seq(Action.Render(tempState.copy(
-                                            phase = GamePhase.Finished,
-                                            winner = Some(tempState.opponent(tempState.currentPlayer))
-                                        )))
-                                    else
-                                        Seq(Action.Render(tempState))
-                                else
-                                    val oppCard =  state.board(pos).get
-                                    val player1Hand = 
-                                        if state.currentPlayer == state.players._1 then 
-                                            state.player1Hand :+ {
-                                                oppCard.cardType match
-                                                    case CardType.Chicken => Card(CardType.Chick, state.currentPlayer)
-                                                    case _ => Card(oppCard.cardType, state.currentPlayer)
-                                            }
-                                        else 
-                                            state.player1Hand
-                                    val player2Hand = 
-                                        if state.currentPlayer == state.players._2 then 
-                                            state.player2Hand :+ {
-                                                oppCard.cardType match
-                                                    case CardType.Chicken => Card(CardType.Chick, state.currentPlayer)
-                                                    case _ => Card(oppCard.cardType, state.currentPlayer)
-                                            }
-                                        else 
-                                            state.player2Hand
+    /** Handles moving a piece from one board position to another. */
+    private def handleMoveFromBoard(state: State, pos: Position, validMoves: Set[Position]): Seq[Action[State]] =
+        if !validMoves.contains(pos) then
+            Seq(Action.Render(state))
+        else
+            val sourcePos = state.selectedPos.get
 
-                                    val tempState = state.copy(
-                                        board = state.board.remove(pos).move(sourcePos, pos),
-                                        currentPlayer = state.opponent(state.currentPlayer),
-                                        player1Hand = player1Hand,
-                                        player2Hand = player2Hand,
-                                        turnCount = if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount,
-                                        selectedHandIndex = None,
-                                        selectedPos = None
-                                    )
-                                    if didLose(tempState, tempState.currentPlayer) then
-                                        Seq(Action.Render(tempState.copy(
-                                            phase = GamePhase.Finished,
-                                            winner = Some(tempState.opponent(tempState.currentPlayer))
-                                        )))
-                                    else
-                                        Seq(Action.Render(tempState))
+            if state.board.isEmpty(pos) then
+                val newState = state.copy(
+                    board = state.board.move(sourcePos, pos),
+                    currentPlayer = state.opponent(state.currentPlayer),
+                    turnCount = incrementTurnIfPlayer2(state),
+                    selectedHandIndex = None,
+                    selectedPos = None
+                ).ensuring(s => 
+                    s.board.isEmpty(sourcePos) && !s.board.isEmpty(pos),
+                    "Move postcondition failed"
+                )
+                checkForGameEnd(newState)
+            else
+                handleCapture(state, sourcePos, pos)
 
-                        else if (state.board(pos).exists(_.owner == state.currentPlayer))  then
-                            Seq(Action.Render(state.copy(selectedPos = Some(pos), selectedHandIndex = None)))
+    /** Handles capturing an opponent's piece. */
+    private def handleCapture(state: State, sourcePos: Position, targetPos: Position): Seq[Action[State]] =
+        val capturedCard = state.board(targetPos).get
+        val capturingPlayer = state.currentPlayer
+        val cardToAdd = 
+            if capturedCard.canDemote then Card(CardType.Chick, capturingPlayer)
+            else Card(capturedCard.cardType, capturingPlayer)
 
-                        else
-                            Seq(Action.Render(state)) 
+        val isP1 = capturingPlayer == state.players._1
+        val originalHandSize = state.getHand(capturingPlayer).size
+        val newState = state.copy(
+            board = state.board.remove(targetPos).move(sourcePos, targetPos),
+            currentPlayer = state.opponent(capturingPlayer),
+            player1Hand = if isP1 then state.player1Hand :+ cardToAdd else state.player1Hand,
+            player2Hand = if !isP1 then state.player2Hand :+ cardToAdd else state.player2Hand,
+            turnCount = incrementTurnIfPlayer2(state),
+            selectedHandIndex = None,
+            selectedPos = None
+        ).ensuring(s => 
+            s.board.isEmpty(sourcePos) && 
+            !s.board.isEmpty(targetPos) &&
+            s.getHand(capturingPlayer).size == originalHandSize + 1,
+            "Capture postcondition failed"
+        )
+        checkForGameEnd(newState)
 
-                    case (GamePhase.Playing, Event.ClickHandCard(index)) =>
-                        if (index < 0 || index >= state.getHand(userId).length) then
-                            Seq(Action.Render(state)) 
-                        else 
-                            Seq(Action.Render(state.copy(selectedHandIndex = Some(index))))                 
+    /** Handles selecting a card from the player's hand. */
+    private def handleClickHandCard(state: State, userId: UserId, index: Int): Seq[Action[State]] =
+        if state.currentPlayer != userId then
+            Seq(Action.Render(state))
+        else if index < 0 || index >= state.getHand(userId).length then
+            Seq(Action.Render(state))
+        else
+            Seq(Action.Render(state.copy(selectedHandIndex = Some(index), selectedPos = None)))
 
-                    case (GamePhase.Playing, Event.PlaceSpecialCard(pos)) =>
-                        require(!state.specialCardUsed.contains(userId), "Special card already used")
+    /** Handles placing the special card on the board. */
+    private def handlePlaceSpecialCard(state: State, userId: UserId, pos: Position): Seq[Action[State]] =
+        require(!state.specialCardUsed.contains(userId), "Special card already used")
 
-                        if !state.canUseSpecialCard(userId) then
-                            Seq(Action.Alert("You can not use your special card yet!"),Action.Render(state)) 
-                        else
-                            if !computeValidMoves(state, userId).contains(pos) then
-                                Seq(Action.Render(state)) 
-                            else
-                                val newSpecialCardsUsed = state.specialCardUsed + userId
+        if !state.canUseSpecialCard(userId) then
+            Seq(Action.Alert("You can not use your special card yet!"), Action.Render(state))
+        else if !computeValidMoves(state, userId).contains(pos) then
+            Seq(Action.Render(state))
+        else
+            val isP1 = userId == state.players._1
+            val newState = state.copy(
+                specialCardUsed = state.specialCardUsed + userId,
+                turnCount = incrementTurnIfPlayer2(state),
+                player1Hand = if isP1 then state.player1Hand.drop(1) else state.player1Hand,
+                player2Hand = if !isP1 then state.player2Hand.drop(1) else state.player2Hand,
+                board = state.board.place(pos, Card(state.specialCards(userId), userId)),
+                selectedPos = None,
+                selectedHandIndex = None,
+                currentPlayer = state.opponent(userId)
+            ).ensuring(s => 
+                s.specialCardUsed.contains(userId) && !s.board.isEmpty(pos),
+                "Special card placement postcondition failed"
+            )
+            checkForGameEnd(newState)
 
-                                val newTurnCount = if(state.currentPlayer == state.players._2) then state.turnCount + 1 else state.turnCount
-                                val newPlayerHand = state.getHand(userId).drop(1)
+    // View Projection 
+    override def project(state: State)(userId: UserId): View =
+        state.phase match
+            case GamePhase.ChoosingSpecial =>
+                View.ChoosingSpecial(
+                    availableCards = availableSpecialCards.toList,
+                    iChose = state.specialCards.contains(userId),
+                    opponentChose = state.specialCards.contains(state.opponent(userId))
+                )
 
-                                val newBoard = state.board.place(pos, Card(state.specialCards(userId), userId))
+            case GamePhase.Playing =>
+                val opponent = state.opponent(userId)
+                // Hide opponent's special card (first in hand) if not yet used
+                val visibleOpponentHand =
+                    if !state.specialCardUsed.contains(opponent) then state.getHand(opponent).drop(1)
+                    else state.getHand(opponent)
 
-                                val tempState = state.copy(
-                                    specialCardUsed = newSpecialCardsUsed,
-                                    turnCount = newTurnCount,
-                                    player1Hand = if userId == state.players._1 then newPlayerHand else state.player1Hand,
-                                    player2Hand = if userId == state.players._2 then newPlayerHand else state.player2Hand,
-                                    board = newBoard,
-                                    selectedPos = None,
-                                    selectedHandIndex = None,
-                                    currentPlayer = state.opponent(userId)
-                                )
+                View.Playing(
+                    board = state.board,
+                    myHand = state.getHand(userId),
+                    opponentHand = visibleOpponentHand,
+                    selectedPos = state.selectedPos,
+                    selectedHandIndex = state.selectedHandIndex,
+                    validMoves = computeValidMoves(state, userId),
+                    isMyTurn = state.currentPlayer == userId,
+                    turnCount = state.turnCount,
+                    canUseSpecial = state.canUseSpecialCard(userId),
+                    mySpecialCard = if !state.specialCardUsed.contains(userId) then state.specialCards.get(userId) else None
+                )
 
-                                if didLose(tempState, tempState.currentPlayer) then
-                                    Seq(Action.Render(tempState.copy(
-                                        phase = GamePhase.Finished,
-                                        winner = Some(tempState.opponent(tempState.currentPlayer))
-                                    )))
-                                else
-                                    Seq(Action.Render(tempState))
+            case GamePhase.Finished =>
+                View.Finished(state.winner)
 
-                    case (GamePhase.Finished, Event.NewGame) =>
-                        Seq(Action.Render(init(Seq(state.players._1, state.players._2))))
+    // Move Computation 
+    /**
+     * Computes all valid moves for the given player based on current selection.
+     * Returns empty set if it's not the player's turn or nothing is selected.
+     */
+    private def computeValidMoves(state: State, userId: UserId): Set[Position] =
+        require(state.phase == GamePhase.Playing, "Not in Playing phase")
 
-                    case _ => throw new IllegalArgumentException("Invalid event for the current game phase")
+        if state.currentPlayer != userId then Set.empty
+        else
+            (state.selectedPos, state.selectedHandIndex) match
+                case (None, None) => Set.empty
+                case (Some(sourcePos), None) => computeBoardMoves(state, userId, sourcePos)
+                case (None, Some(index)) => computeDropMoves(state, userId, index)
+                case _ => throw new IllegalArgumentException("Invalid selection state")
 
-        override def project(state: State)(userId: UserId): View = 
-            state.phase match
-                case GamePhase.ChoosingSpecial => 
-                    val availableCards = availableSpecialCards.toList
-                    val iChose = state.specialCards.contains(userId)
-                    val opponentChose = state.specialCards.contains(state.opponent(userId))
-                    View.ChoosingSpecial(availableCards, iChose, opponentChose)
-
-                case GamePhase.Playing => 
-                    val myHand = state.getHand(userId)
-                    val opponentHand = state.getHand(state.opponent(userId))
-                    val isMyTurn = state.currentPlayer == userId
-                    val canUseSpecial = state.canUseSpecialCard(userId)
-                    val mySpecialCard = if !state.specialCardUsed.contains(userId) then state.specialCards.get(userId) else None
-                    val validMoves: Set[Position] = computeValidMoves(state, userId)
-                    
-                    View.Playing(
-                        board = state.board,
-                        myHand = myHand,
-                        opponentHand = if !state.specialCardUsed.contains(state.opponent(userId)) then opponentHand.drop(1) else opponentHand,
-                        selectedPos = state.selectedPos,
-                        selectedHandIndex = state.selectedHandIndex,
-                        validMoves = validMoves,
-                        isMyTurn = isMyTurn,
-                        turnCount = state.turnCount,
-                        canUseSpecial = canUseSpecial,
-                        mySpecialCard = mySpecialCard
-                    )
-
-                case GamePhase.Finished => 
-                    View.Finished(state.winner)
-        
-        private def computeValidMoves(state: State, userId: UserId): Set[Position] = 
-            require(state.phase == GamePhase.Playing, "Not in Playing phase")
-
-            if state.currentPlayer == userId then
-                (state.selectedPos, state.selectedHandIndex) match
-                    case (None, None) => Set.empty
-
-                    case (Some(sourcePos), None) =>
-                        if !sourcePos.isValid || state.board.isEmpty(sourcePos) then
-                            Set.empty
-                        else
-                            val card = state.board.cells(sourcePos)
-                            if card.owner != userId then 
-                                Set.empty
-                            else
-                                val potentialMoves = state.authorizedMoves(card).flatMap(dir => sourcePos.move(dir))
-                                val validTargets = potentialMoves.filter(target =>
-                                    state.board(target) match
-                                        case Some(targetCard) => targetCard.owner != userId
-                                        case None => true
-                                )
-                                validTargets.filter(target => !state.willBeInCheck(sourcePos, target))
-
-                    case (None, Some(index)) =>
-                        val hand = state.getHand(userId)
-                        if index < 0 || index >= hand.length then
-                            Set.empty
-                        else
-                            val cardToDrop = hand(index)
-                            val emptySpots = state.board.emptyPositions.toSet
-                            val structurallyValidDrops = emptySpots.filter(pos =>
-                                cardToDrop.cardType match
-                                case CardType.Chick =>
-                                    if userId == state.players._1 then pos.row != 0 
-                                    else pos.row != 3
-                                case _ => true
-                            )
-                            structurallyValidDrops.filter(pos =>
-                                val nextBoard = state.board.place(pos, cardToDrop)
-                                val nextState = state.copy(board = nextBoard)
-                                !nextState.isInCheck(userId)._1
-                            )
-                    case _ => throw new IllegalArgumentException("Invalid state")
-            
-            else //if not my turn to play => no moves possible
+    /** Computes valid destinations for moving a piece already on the board. */
+    private def computeBoardMoves(state: State, userId: UserId, sourcePos: Position): Set[Position] =
+        if !sourcePos.isValid || state.board.isEmpty(sourcePos) then
+            Set.empty
+        else
+            val card = state.board.cells(sourcePos)
+            if card.owner != userId then
                 Set.empty
+            else
+                state.authorizedMoves(card)
+                    .flatMap(dir => sourcePos.move(dir))
+                    .filter(target => state.board(target).forall(_.owner != userId)) 
+                    .filter(target => !state.willBeInCheck(sourcePos, target))
+                    .ensuring(_.forall(_.isValid), "All board moves must be valid positions")
 
-        private def hasLegalMoves(state: State, player: UserId): Boolean =
-            val boardMoves = state.board.playerPieces(player).exists((startPos, card) =>
-                state.authorizedMoves(card).exists(dir =>
-                    startPos.move(dir) match
-                        case None => false
-                        case Some(target) =>
-                            val isTargetValid = state.board(target) match
-                                case Some(c) => c.owner != player
-                                case None => true
-                            isTargetValid && !state.willBeInCheck(startPos, target)
+    /** Computes valid drop positions for a card from hand. */
+    private def computeDropMoves(state: State, userId: UserId, index: Int): Set[Position] =
+        val hand = state.getHand(userId)
+        if index < 0 || index >= hand.length then
+            Set.empty
+        else
+            val cardToDrop = hand(index)
+            state.board.emptyPositions.toSet
+                .filter(pos => isValidDropPosition(cardToDrop.cardType, pos, userId, state))
+                .filter(pos => !wouldBeInCheckAfterDrop(state, userId, pos, cardToDrop))
+                .ensuring(_.forall(state.board.isEmpty), "All drop positions must be empty")
+
+    /** Validates drop position rules (Chick cannot be dropped on promotion row). */
+    private def isValidDropPosition(cardType: CardType, pos: Position, userId: UserId, state: State): Boolean =
+        cardType match
+            case CardType.Chick =>
+                val promotionRow = if userId == state.players._1 then 0 else 3
+                pos.row != promotionRow
+            case _ => true
+
+    /** Returns true if dropping a card at pos would leave the player in check. */
+    private def wouldBeInCheckAfterDrop(state: State, userId: UserId, pos: Position, card: Card): Boolean =
+        val nextBoard = state.board.place(pos, card)
+        state.copy(board = nextBoard).isInCheck(userId)._1
+
+    // Win/Loss Detection
+    /** Returns true if the player has at least one legal move available. */
+    private def hasLegalMoves(state: State, player: UserId): Boolean =
+        val hasBoardMoves = state.board.playerPieces(player).exists((startPos, card) =>
+            state.authorizedMoves(card).exists(dir =>
+                startPos.move(dir).exists(target =>
+                    state.board(target).forall(_.owner != player) &&
+                    !state.willBeInCheck(startPos, target)
+                )
+            )
+        )
+
+        lazy val hasHandMoves = state.getHand(player).nonEmpty &&
+            state.board.emptyPositions.exists(pos =>
+                state.getHand(player).exists(card =>
+                    !wouldBeInCheckAfterDrop(state, player, pos, card)
                 )
             )
 
-            lazy val handMoves = if state.getHand(player).isEmpty then false else 
-                val emptySpots = state.board.emptyPositions
-                emptySpots.exists(pos =>
-                    state.getHand(player).exists(card =>
-                        val nextBoard = state.board.place(pos, card)
-                        val nextState = state.copy(board = nextBoard)
-                        !nextState.isInCheck(player)._1
-                    )
-                )
-            
-            boardMoves || handMoves
+        hasBoardMoves || hasHandMoves
 
-        private def didLose(state: State, userId: UserId): Boolean =
-            require(state.phase == GamePhase.Playing, "Not in playing phase")
+    /**
+     * Determines if a player has lost the game.
+     * 
+     * Loss conditions:
+     *  - Lion was captured
+     *  - Opponent's Lion reached their goal row (and is not in check)
+     *  - No legal moves available (stalemate)
+     */
+    private def didLose(state: State, userId: UserId): Boolean =
+        require(state.phase == GamePhase.Playing, "Not in playing phase")
 
-            val myLionExists = state.board.findLion(userId).isDefined
+        val myLionCaptured = state.board.findLion(userId).isEmpty
 
-            val opponent = state.opponent(userId)
-            val oppLionPos = state.board.findLion(opponent)
-            val opponentReachedEnd = oppLionPos.exists(pos =>
-                if opponent == state.players._1 then pos.row == 0
-                else pos.row == 3
-            )
-            
-            !myLionExists || 
-                (opponentReachedEnd && !state.isInCheck(opponent)._1) || 
-                !hasLegalMoves(state, userId)
+        val opponent = state.opponent(userId)
+        val opponentLionReachedGoal = state.board.findLion(opponent).exists { pos =>
+            val goalRow = if opponent == state.players._1 then 0 else 3
+            pos.row == goalRow && !state.isInCheck(opponent)._1
+        }
+
+        myLionCaptured || opponentLionReachedGoal || !hasLegalMoves(state, userId)
+
+    /** Checks if current player lost and transitions to Finished phase if so. */
+    private def checkForGameEnd(state: State): Seq[Action[State]] =
+        if didLose(state, state.currentPlayer) then
+            Seq(Action.Render(state.copy(
+                phase = GamePhase.Finished,
+                winner = Some(state.opponent(state.currentPlayer))
+            )))
+        else
+            Seq(Action.Render(state))
+
+    // Hand Management Helpers
+    /** Removes card at index from hand if isP1 is true, otherwise returns unchanged. */
+    private def removeFromHandAt(hand: List[Card], index: Int, isP1: Boolean): List[Card] =
+        if isP1 then 
+            hand.patch(index, Nil, 1)
+                .ensuring(_.size == hand.size - 1, "Hand size must decrease by 1")
+        else hand
+
+    /** Increments turn count only after player 2's turn (full round completed). */
+    private def incrementTurnIfPlayer2(state: State): Int =
+        if state.currentPlayer == state.players._2 then state.turnCount + 1 else state.turnCount
