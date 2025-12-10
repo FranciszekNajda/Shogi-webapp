@@ -45,19 +45,19 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                     case CardType.Elephant =>
                         Some(
                         if card.owner == userId then "/static/img/elephant.png"
-                        else "/static/img/elephantUdown.png"
+                        else "/static/img/elephantUDown.png"
                         )
 
                     case CardType.Giraffe =>
                         Some(
                         if card.owner == userId then "/static/img/giraffe.png"
-                        else "/static/img/giraffeUdown.png"
+                        else "/static/img/giraffeUDown.png"
                         )
 
                     case CardType.Chick =>
                         Some(
                         if card.owner == userId then "/static/img/chick.png"
-                        else "/static/img/chickUdown.png"
+                        else "/static/img/chickUDown.png"
                         )
 
                     case CardType.Chicken =>
@@ -76,22 +76,46 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                 val currentPosition = Position(row,col)
                 val cells = board.cells
                 val cellValue = cells.get(currentPosition)
-                val isHightlighted = if (selectedPos.contains(currentPosition) || validMoves.contains(currentPosition)) then " highlighted"
-                                    else {
-                                        board.findLion(userId) match
-                                            case Some(pos) => if (isUsersLionInCheck(userId) && pos == currentPosition) then " checkhighlighted"
-                                                              else ""
-                                            case None => ""
-                                    }
-                                     
+                val isHightlighted =
+                    if selectedPos.contains(currentPosition) || validMoves.contains(currentPosition) then
+                        " highlighted"
+                        else
+                    board.findLion(userId) match
+                        case Some(pos) =>
+                            if isUsersLionInCheck(userId) && pos == currentPosition then
+                                " checkhighlighted"
+                            else ""
+                        case None => ""
+
+                // Peut-on choisir cette case comme source ? (pièce à nous)
+                val canSelectSource =
+                    isMyTurn && cellValue.exists(_.owner == userId)
+
+                // A-t-on déjà une source (ou une carte en main) sélectionnée ?
+                val hasSomethingSelected =
+                    selectedPos.isDefined || selectedHandIndex.isDefined
+
+                // Peut-on choisir cette case comme destination ?
+                val canSelectDestination =
+                    isMyTurn && hasSomethingSelected && validMoves.contains(currentPosition)
+
+                // On ajoute onClick seulement si le clic a un effet
+                val onClickAttr =
+                    if canSelectSource || canSelectDestination then
+                    onclick := { (_: dom.MouseEvent) =>
+                        sendEvent(Event.ClickCell(currentPosition))
+                    }
+                    else
+                    frag()
+
                 div(
-                    cls:= "cell" + isHightlighted,
-                    onclick := {(_: dom.MouseEvent) =>
-                        sendEvent(Event.ClickCell(Position(row,col)))},
-                    renderCard(cellValue, userId).map(path => 
-                        img(cls:= "piece", src:= path, alt:= "piece")
+                    cls := "cell" + isHightlighted,
+                    onClickAttr,
+                    renderCard(cellValue, userId).map(path =>
+                    img(cls := "piece", src := path, alt := "piece")
                     )
                 )
+                
     private def renderBoard(view:View): Frag =
         view match
             case View.Playing(board, myHand, opponentHand, selectedPos, selectedHandIndex, validMoves, isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
@@ -137,8 +161,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
 
     private def renderHandOpponent(view: View): Frag =
         view match
-            case View.Playing(_, _, opponentHand, _, _, _, _, _, _, mySpecialCard) =>
-            // On veut masquer UNE seule carte spéciale dans la main adverse
+            case View.Playing(_, _, opponentHand, _, _, _, _, _, _, opponentSpecialCard) =>
                 var hiddenAlready = false
 
                 div(
@@ -150,17 +173,12 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                         div(
                             cls := "hand-cards",
                             opponentHand.map { card =>
-                            // Est-ce que cette carte doit être cachée ?
                                 val shouldHide =
-                                    mySpecialCard.isDefined &&
-                                    !hiddenAlready &&
-                                    card.cardType == mySpecialCard.get
+                                    opponentSpecialCard.isDefined &&
+                                    !hiddenAlready
 
-                                if shouldHide then
-                                    // On ne cachera que la première carte qui matche
-                                    hiddenAlready = true
+                                if shouldHide then hiddenAlready = true
 
-                                // Choix de l'image et du label
                                 val (imgOpt, label) =
                                     if shouldHide then
                                         (Some("/static/img/special_card_hidden.png"), "hidden piece")
@@ -171,45 +189,74 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                                     cls := "hand-card opp",
                                     imgOpt.map(path => img(cls := "piece", src := path, alt := "piece")),
                                     span(cls := "piece-name", label)
-                                )}
+                                )
+                            }
                         )
                 )
-
             case _ =>
                 div(cls := "hand opponent-hand")
     
 
     override def css: String = super.css +
-    """
-    .board {
-        display: grid;
-        grid-template-columns: repeat(3, 4rem);
-        grid-template-rows: repeat(4, 4rem);
-    }
+        """
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 4rem);
+            grid-template-rows: repeat(4, 4rem);
+        }
 
-    .cell {
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        .cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px dashed #999;
+            box-sizing: border-box;
+        }
 
-        border: 2px dashed #999;   /* bordure en pointillés */
-        box-sizing: border-box;    /* la bordure est comprise dans la taille de la case */
-    }
-    .cell.checkhighlighted {
-     border-color: #ff0033;
-     border-width: 3px
-    }
-    .cell.highlighted {
-    border-color: #00ff00;     /* couleur différente */
-    border-width: 3px;         /* un peu plus épaisse */
-    }
-    .piece {
-        max-width: 70%;
-        max-height: 70%;
-        object-fit: contain;
-        pointer-events: none;
-    }
-    """
+        .cell.checkhighlighted {
+            border-color: #ff0033;
+            border-width: 3px;
+        }
+
+        .cell.highlighted {
+            border-color: #00ff00;
+            border-width: 3px;
+        }
+
+        .piece {
+            max-width: 70%;
+            max-height: 70%;
+            object-fit: contain;
+            pointer-events: none;
+        }
+
+        .hand-cards {
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .hand-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .hand-card + .hand-card {
+            margin-left: 1rem;
+        }
+
+        .hand .piece {
+            width: 3rem;
+            height: 3rem;
+            max-width: none;
+            max-height: none;
+        }
+
+        .piece-name {
+            margin-top: 0.2rem;
+        }
+        """
+
 
     private def renderHeader(view: View): Frag =
         view match
