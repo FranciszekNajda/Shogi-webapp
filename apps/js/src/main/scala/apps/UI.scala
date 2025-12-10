@@ -38,32 +38,32 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                 card.cardType match
                     case CardType.Lion =>
                         Some(
-                        if card.owner == userId then "/img/lion.png"
-                        else "/img/lionUdown.png"
+                        if card.owner == userId then "/static/img/lion.png"
+                        else "/static/img/lionUdown.png"
                         )
 
                     case CardType.Elephant =>
                         Some(
-                        if card.owner == userId then "/img/elephant.png"
-                        else "/img/elephantUdown.png"
+                        if card.owner == userId then "/static/img/elephant.png"
+                        else "/static/img/elephantUDown.png"
                         )
 
                     case CardType.Giraffe =>
                         Some(
-                        if card.owner == userId then "/img/giraffe.png"
-                        else "/img/giraffeUdown.png"
+                        if card.owner == userId then "/static/img/giraffe.png"
+                        else "/static/img/giraffeUDown.png"
                         )
 
                     case CardType.Chick =>
                         Some(
-                        if card.owner == userId then "/img/chick.png"
-                        else "/img/chickUdown.png"
+                        if card.owner == userId then "/static/img/chick.png"
+                        else "/static/img/chickUDown.png"
                         )
 
                     case CardType.Chicken =>
                         Some(
-                        if card.owner == userId then "/img/chicken.png"
-                        else "/img/chickenUdown.png"
+                        if card.owner == userId then "/static/img/chicken.png"
+                        else "/static/img/chickenUdown.png"
                         )
                     case null => None
             case None => None
