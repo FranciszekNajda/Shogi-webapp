@@ -68,6 +68,15 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                         )
                     case null => None
             case None => None
+
+    private def imageForType(cardType: CardType): String =
+        cardType match
+            case CardType.Lion      => "/static/img/lion.png"
+            case CardType.Elephant  => "/static/img/elephant.png"
+            case CardType.Giraffe   => "/static/img/giraffe.png"
+            case CardType.Chick     => "/static/img/chick.png"
+            case CardType.Chicken   => "/static/img/chicken.png"
+
     
     private def renderCell(row: Int, col: Int, view: View): Frag =
         view match
@@ -269,6 +278,26 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
         .piece-name {
             margin-top: 0.2rem;
         }
+
+        .special-cards {
+            display: flex;
+            gap: 1.5rem;
+            margin-top: 1rem;
+        }
+
+        .special-card-button {
+            border: none;
+            background: transparent;
+            padding: 0;
+            cursor: pointer;
+        }
+
+        .special-card-piece {
+            width: 5rem;
+            height: 5rem;
+            max-width: none;
+            max-height: none;
+        }
         """
 
 
@@ -287,21 +316,22 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                     else
                         "Both players chose their special card. The game will start soon."
                     ),
-                    // On montre les boutons seulement si ce joueur n’a pas encore choisi
                     if !iChose then
-                    div(
-                        cls := "special-cards",
-                        for cardType <- availableCards yield
-                        button(
-                            cls := "special-card-button",
-                            onclick := { (_: dom.MouseEvent) =>
-                            sendEvent(Event.ChooseSpecialCard(cardType))
-                            },
-                            cardType.toString
-                        )
-                    )
-                    else
-                    frag()
+                        div(
+                            cls := "special-cards",
+                            for cardType <- availableCards yield
+                                button(
+                                    cls := "special-card-button",
+                                    onclick := { (_: dom.MouseEvent) =>
+                                        sendEvent(Event.ChooseSpecialCard(cardType))
+                                    },
+                                    renderCard(Some(Card(cardType, userId)), userId).map(path =>
+                                        img(cls := "special-card-piece", src := path, alt := cardType.toString)
+                                    )
+                                )
+                            )
+                        else
+                            frag()
                 )
 
             case View.Playing(_, _, _, _, _, _, isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
