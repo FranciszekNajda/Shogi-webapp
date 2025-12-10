@@ -22,16 +22,22 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
 
     override val wire = Wire
     private var topsidePlayer: Option[Boolean] = None
-    override protected def render(userId: UserId, view:View): Frag = 
+    override protected def render(userId: UserId, view:View): Frag =
         div(
             cls := "getlion-shogi",
             renderHeader(view),
             div(
-                cls:= "game-area",
-                renderBoard(view),
-                renderHandAlly(view),
-                renderHandOpponent(view)
-            )
+                cls:= "game-layout",
+                div(
+                    cls:= "hands-panel",
+                    renderHandAlly(view),
+                    renderHandOpponent(view)
+                ),
+                div(
+                    cls := "board-area",
+                    renderBoard(view)
+                )
+        )
         )
     private def renderCard(cardOpt:Option[Card], userId:UserId): Option[String] =
         cardOpt match
@@ -222,12 +228,43 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
 
     override def css: String = super.css +
         """
+        .getlion-shogi .board-area {
+        position: relative;
+        background-image: url("/static/img/background.png");
+        background-size: contain;
+        background-repeat: no-repeat;
+        background-position: top center;
+        background-color: #ffffff;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+
+        padding: 1.5rem 1rem 2rem;
+        max-width: 32rem;
+    }
         .board {
             display: grid;
-            grid-template-columns: repeat(3, 4rem);
-            grid-template-rows: repeat(4, 4rem);
+            grid-template-columns: repeat(3, 6rem);
+            grid-template-rows: repeat(4, 6rem);
+            background: transparent;
         }
-
+        .getlion-shogi .game-layout {
+            display: flex;
+            align-items: flex-start;
+            gap: 2rem;           
+            margin-top: 1rem;
+        }
+        .getlion-shogi .hands-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            min-width: 10rem;
+             background-color: #f8f0e8;      /* beige clair, bien distinct du blanc */
+            border-radius: 0.75rem;
+            padding: 1rem 1.25rem;
+            border: 1px solid #e0d4c5;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+        }
         .cell {
             display: flex;
             align-items: center;
@@ -247,8 +284,8 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
         }
 
         .piece {
-            max-width: 70%;
-            max-height: 70%;
+            max-width: 80%;
+            max-height: 80%;
             object-fit: contain;
             pointer-events: none;
         }
@@ -298,7 +335,32 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             max-width: none;
             max-height: none;
         }
-        """
+        .getlion-shogi .game-area {
+        background-image: url("/static/img/background.png");
+        background-size: contain;
+        background-repeat: no-repeat;
+        background-position: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+
+        padding: 1rem;
+        border-radius: 1rem;
+    }
+    .getlion-shogi h2 {
+    text-align: center;
+    margin-top: 0.5rem;
+    margin-bottom: 0.75rem;
+    }
+    .getlion-shogi .header {
+    text-align: center;
+    }
+    .getlion-shogi .board,
+    .getlion-shogi .hand {
+        background: transparent;
+    }
+    """.stripMargin
 
 
     private def renderHeader(view: View): Frag =
