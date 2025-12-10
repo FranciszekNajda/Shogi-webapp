@@ -8,6 +8,7 @@ import org.scalajs.dom
 import scalatags.JsDom.all.*
 
 import scala.scalajs.js.annotation.JSExportTopLevel
+import scala.caps.use
 
 @JSExportTopLevel("ul2025app84_html")
 
@@ -20,7 +21,7 @@ object ShogiUI extends WSClientApp:
 class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: dom.Element) extends WebClientAppInstance[Event, View](userId, sendMessage,target):
 
     override val wire = Wire
-
+    private var topsidePlayer: Option[Boolean] = None
     override protected def render(userId: UserId, view:View): Frag = 
         div(
             cls := "getlion-shogi",
@@ -97,7 +98,10 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             case View.Playing(board, myHand, opponentHand, selectedPos, selectedHandIndex, validMoves, isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
                 div(
                     cls:= "board",
-                    (0 until 4).flatMap(row => (0 until 3).map(col => renderCell(row,col,view)))
+                    (0 until 4).flatMap(row => (0 until 3).map(col => 
+                        val flip = shouldBeFlipped(view)
+                        if (flip) then renderCell(3-row,2-col,view)
+                        else renderCell(row,col,view)))
                 )
             case _ => div()                  
     private def isUsersLionInCheck(userId:UserId): Boolean = 
@@ -178,6 +182,16 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             case _ =>
                 div(cls := "hand opponent-hand")
     
+    private def shouldBeFlipped(view: View): Boolean = 
+        view match
+            case View.Playing(board, myHand, opponentHand, selectedPos, selectedHandIndex, validMoves, isMyTurn, turnCount, canUseSpecial, mySpecialCard) => 
+                topsidePlayer match
+                    case None => val amITopside = board.findLion(userId).get.row < 2
+                                 topsidePlayer = Some(amITopside)
+                                 amITopside
+                    case Some(s) => s
+            case _ => throw Exception("Unreachable case")
+
 
     override def css: String = super.css +
     """
