@@ -1,3 +1,5 @@
+package apps
+package ul2025app84
 
 import cs214.webapp.*
 import cs214.webapp.client.*
@@ -6,9 +8,8 @@ import org.scalajs.dom
 import scalatags.JsDom.all.*
 
 import scala.scalajs.js.annotation.JSExportTopLevel
-import apps.ul2025app84.*
-import ujson.True
 
+@JSExportTopLevel("ul2025app84_html")
 
 object ShogiUI extends WSClientApp:
     def appId: String = "ul2025app84"
@@ -37,34 +38,34 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                 card.cardType match
                     case CardType.Lion =>
                         Some(
-                        if card.owner == userId then "img/lion.png"
-                        else "img/lionUdown.png"
+                        if card.owner == userId then "/img/lion.png"
+                        else "/img/lionUdown.png"
                         )
 
                     case CardType.Elephant =>
                         Some(
-                        if card.owner == userId then "img/elephant.png"
-                        else "img/elephantUdown.png"
+                        if card.owner == userId then "/img/elephant.png"
+                        else "/img/elephantUdown.png"
                         )
 
                     case CardType.Giraffe =>
                         Some(
-                        if card.owner == userId then "img/giraffe.png"
-                        else "img/giraffeUdown.png"
+                        if card.owner == userId then "/img/giraffe.png"
+                        else "/img/giraffeUdown.png"
                         )
 
                     case CardType.Chick =>
                         Some(
-                        if card.owner == userId then "img/chick.png"
-                        else "img/chickUdown.png"
+                        if card.owner == userId then "/img/chick.png"
+                        else "/img/chickUdown.png"
                         )
 
                     case CardType.Chicken =>
                         Some(
-                        if card.owner == userId then "img/chicken.png"
-                        else "img/chickenUdown.png"
+                        if card.owner == userId then "/img/chicken.png"
+                        else "/img/chickenUdown.png"
                         )
-                    case _ => None
+                    case null => None
             case None => None
     
     private def renderCell(row: Int, col: Int, view: View): Frag =
@@ -102,6 +103,62 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
     private def isUsersLionInCheck(userId:UserId): Boolean = 
         true
         //A UPDATE QUAND ON AURA LA METHODE FINALE
+
+    private def renderHandAlly(view: View): Frag =
+        view match
+            case View.Playing(_, myHand, _, _, selectedHandIndex, _, isMyTurn, _, _, _) =>
+                div(
+                cls := "hand ally-hand",
+                h3("Your hand"),
+                if myHand.isEmpty then
+                    p(cls := "empty-hand", "No pieces in hand")
+                else
+                    div(
+                    cls := "hand-cards",
+                    myHand.zipWithIndex.map { (card, idx) =>
+                        val isSelected = selectedHandIndex.contains(idx)
+                        val cssSel     = if isSelected then " selected" else ""
+                        val imgOpt     = renderCard(Some(card), userId)
+                        div(
+                        cls := "hand-card" + cssSel,
+                        if isMyTurn then
+                            onclick := { (_: dom.MouseEvent) =>
+                            sendEvent(Event.ClickHandCard(idx))
+                            }
+                        else
+                            frag(),
+                        imgOpt.map(path => img(cls := "piece", src := path, alt := "piece")),
+                        span(cls := "piece-name", card.cardType.toString)
+                        )}
+                    )
+                )
+            case _ =>
+                div(cls := "hand ally-hand")
+
+    private def renderHandOpponent(view: View): Frag =
+        view match
+            case View.Playing(_, _, opponentHand, _, _, _, _, _, _, _) =>
+                div(
+                    cls := "hand opponent-hand",
+                    h3("Opponent's hand"),
+                    if opponentHand.isEmpty then
+                        p(cls := "empty-hand", "No pieces in hand")
+                    else
+                        div(
+                        cls := "hand-cards",
+                        opponentHand.map { card =>
+                            val imgOpt = renderCard(Some(card), userId)
+                            div(
+                                cls := "hand-card opp",
+                                imgOpt.map(path => img(cls := "piece", src := path, alt := "piece")),
+                                span(cls := "piece-name", card.cardType.toString)
+                            )}
+                        )
+                )
+            case _ =>
+                div(cls := "hand opponent-hand")
+    
+
     override def css: String = super.css +
     """
     .board {
@@ -134,16 +191,62 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
     }
     """
 
-    private def renderHeader(view:View): Frag =
-        div(
-            cls:= "header"
-        )
-    private def renderHandAlly(view:View): Frag =
-        div(
-            cls:= "allyheader"
-        )
+    private def renderHeader(view: View): Frag =
+        view match
+            case View.ChoosingSpecial(availableCards, iChose, opponentChose) =>
+                div(
+                    cls := "header",
+                    h2("KAWAYNE SHOGI"),
+                    h3("Choosing special card"),
+                    p(
+                    if !iChose then
+                        "Pick one of the following special cards:"
+                    else if !opponentChose then
+                        "You chose your special card. Waiting for your opponent…"
+                    else
+                        "Both players chose their special card. The game will start soon."
+                    ),
+                    // On montre les boutons seulement si ce joueur n’a pas encore choisi
+                    if !iChose then
+                    div(
+                        cls := "special-cards",
+                        for cardType <- availableCards yield
+                        button(
+                            cls := "special-card-button",
+                            onclick := { (_: dom.MouseEvent) =>
+                            sendEvent(Event.ChooseSpecialCard(cardType))
+                            },
+                            cardType.toString
+                        )
+                    )
+                    else
+                    frag()
+                )
 
-    private def renderHandOpponent(view:View): Frag = 
-        div(
-            cls:="opponentheader"
-        )
+            case View.Playing(_, _, _, _, _, _, isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
+                div(
+                    cls := "header",
+                    h2("KAWAYNE SHOGI"),
+                    p(
+                    if isMyTurn then s"It's your turn (turn $turnCount)."
+                    else s"Opponent's turn (turn $turnCount)."
+                    ),
+                    mySpecialCard match
+                    case Some(ct) =>
+                        p(
+                        b("Special: "),
+                        s"$ct – " + (if canUseSpecial then "you can use it now." else "not available yet.")
+                        )
+                    case None =>
+                        frag()
+                )
+
+            case View.Finished(winnerOpt) =>
+                div(
+                    cls := "header",
+                    h2("KAWAYNE SHOGI"),
+                    winnerOpt match
+                    case Some(w) => p(s"Game over. Winner: $w.")
+                    case None    => p("Game over. Draw.")
+                )
+
