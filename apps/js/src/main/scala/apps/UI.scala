@@ -223,7 +223,30 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
         object-fit: contain;
         pointer-events: none;
     }
-    """
+    .getlion-shogi .game-area {
+      /* image de fond commune */
+      background-image: url("/static/img/background.png"); 
+      background-size: cover;
+      background-repeat: no-repeat;
+      background-position: center;
+
+      /* layout général des 3 zones */
+      display: flex;
+      flex-direction: column;     
+      align-items: center;
+      gap: 1rem;
+
+      padding: 1rem;
+      border-radius: 1rem;
+  }
+
+
+  .getlion-shogi .board,
+  .getlion-shogi .hand {
+      background: transparent;
+  }
+  """.stripMargin
+
 
     private def renderHeader(view: View): Frag =
         view match
