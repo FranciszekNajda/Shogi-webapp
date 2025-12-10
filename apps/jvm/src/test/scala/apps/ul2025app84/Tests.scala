@@ -174,27 +174,27 @@ class Tests extends WebappSuite[Event, State, View]:
   }
 
   test("Special Card Usage") {
-    // 1. Setup Board : On place les Lions pour que la partie continue
+    // 1. Board Setup: Place Lions so the game continues (avoids immediate game over)
     val board = Board(Map(
       Position(3, 0) -> Card(CardType.Lion, uid1),
       Position(0, 0) -> Card(CardType.Lion, uid2)
     ))
 
-    // 2. Config de l'état "prêt à jouer"
-    // IMPORTANT : Pour que la logique actuelle fonctionne sans modification,
-    // on doit simuler que la carte spéciale est DÉJÀ dans la main et DÉJÀ sélectionnée.
+    // 2. Configure "Ready to play" state
+    // IMPORTANT: To make the current logic work without modification,
+    // we must simulate that the special card is ALREADY in the hand and ALREADY selected.
     var state = makeState(
       board = board,
-      // On insère l'Eléphant physiquement dans la main pour que l'index 0 soit valide
+      // Physically insert the Elephant into the hand so that index 0 is valid
       p1Hand = List(Card(CardType.Elephant, uid1)), 
       specialCards = Map(uid1 -> CardType.Elephant),
       turnCount = 3
     )
     
-    // On force la sélection de l'index 0
+    // Force selection of index 0
     state = state.copy(selectedHandIndex = Some(0))
 
-    // 3. Action : Placer la carte spéciale en (2, 1)
+    // 3. Action: Place the special card at (2, 1)
     val target = Position(2, 1)
     state = next(state, uid1, Event.PlaceSpecialCard(target))
 
@@ -203,7 +203,7 @@ class Tests extends WebappSuite[Event, State, View]:
     assert(state.board(target).exists(_.cardType == CardType.Elephant), "Special card placed")
     assert(state.specialCardUsed.contains(uid1), "Card marked as used")
     
-    // La logique (telle qu'écrite précédemment) enlève la carte de la main
+    // The logic (as written previously) removes the card from the hand
     assert(state.getHand(uid1).isEmpty, "Hand should be empty now")
     assert(state.currentPlayer == uid2, "Turn passed")
   }
