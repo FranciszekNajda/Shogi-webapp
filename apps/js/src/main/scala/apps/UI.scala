@@ -38,36 +38,32 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                 card.cardType match
                     case CardType.Lion =>
                         Some(
-                        if card.owner == userId then "static/img/lion.png"
-                        else "static/img/lionUdown.png"
-=======
                         if card.owner == userId then "/static/img/lion.png"
                         else "/static/img/lionUdown.png"
->>>>>>> 20d0c080c832e97689507a88fe5886c6c0a163ee
                         )
 
                     case CardType.Elephant =>
                         Some(
-                        if card.owner == userId then "static/img/elephant.png"
-                        else "static/img/elephantUdown.png"
+                        if card.owner == userId then "/static/img/elephant.png"
+                        else "/static/img/elephantUdown.png"
                         )
 
                     case CardType.Giraffe =>
                         Some(
-                        if card.owner == userId then "static/img/giraffe.png"
-                        else "static/img/giraffeUdown.png"
+                        if card.owner == userId then "/static/img/giraffe.png"
+                        else "/static/img/giraffeUdown.png"
                         )
 
                     case CardType.Chick =>
                         Some(
-                        if card.owner == userId then "static/img/chick.png"
-                        else "static/img/chickUdown.png"
+                        if card.owner == userId then "/static/img/chick.png"
+                        else "/static/img/chickUdown.png"
                         )
 
                     case CardType.Chicken =>
                         Some(
-                        if card.owner == userId then "static/img/chicken.png"
-                        else "static/img/chickenUdown.png"
+                        if card.owner == userId then "/static/img/chicken.png"
+                        else "/static/img/chickenUdown.png"
                         )
                     case null => None
             case None => None
@@ -143,41 +139,41 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
         view match
             case View.Playing(_, _, opponentHand, _, _, _, _, _, _, mySpecialCard) =>
             // On veut masquer UNE seule carte spéciale dans la main adverse
-            var hiddenAlready = false
+                var hiddenAlready = false
 
-            div(
-                cls := "hand opponent-hand",
-                h3("Opponent's hand"),
-                if opponentHand.isEmpty then
-                    p(cls := "empty-hand", "No pieces in hand")
-                else
-                    div(
-                        cls := "hand-cards",
-                        opponentHand.map { card =>
-                        // Est-ce que cette carte doit être cachée ?
-                        val shouldHide =
-                            mySpecialCard.isDefined &&
-                            !hiddenAlready &&
-                            card.cardType == mySpecialCard.get
-
-                        if shouldHide then
-                            // On ne cachera que la première carte qui matche
-                            hiddenAlready = true
-
-                        // Choix de l'image et du label
-                        val (imgOpt, label) =
-                            if shouldHide then
-                            (Some("/img/special_card_hidden.png"), "hidden piece")
-                            else
-                            (renderCard(Some(card), userId), card.cardType.toString)
-
+                div(
+                    cls := "hand opponent-hand",
+                    h3("Opponent's hand"),
+                    if opponentHand.isEmpty then
+                        p(cls := "empty-hand", "No pieces in hand")
+                    else
                         div(
-                            cls := "hand-card opp",
-                            imgOpt.map(path => img(cls := "piece", src := path, alt := "piece")),
-                            span(cls := "piece-name", label)
-                        )}
-                    )
-            )
+                            cls := "hand-cards",
+                            opponentHand.map { card =>
+                            // Est-ce que cette carte doit être cachée ?
+                                val shouldHide =
+                                    mySpecialCard.isDefined &&
+                                    !hiddenAlready &&
+                                    card.cardType == mySpecialCard.get
+
+                                if shouldHide then
+                                    // On ne cachera que la première carte qui matche
+                                    hiddenAlready = true
+
+                                // Choix de l'image et du label
+                                val (imgOpt, label) =
+                                    if shouldHide then
+                                        (Some("/static/img/special_card_hidden.png"), "hidden piece")
+                                    else
+                                        (renderCard(Some(card), userId), card.cardType.toString)
+
+                                div(
+                                    cls := "hand-card opp",
+                                    imgOpt.map(path => img(cls := "piece", src := path, alt := "piece")),
+                                    span(cls := "piece-name", label)
+                                )}
+                        )
+                )
 
             case _ =>
                 div(cls := "hand opponent-hand")
