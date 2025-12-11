@@ -153,7 +153,7 @@ case class State(
 
   def canUseSpecialCard(player: UserId): Boolean =
     require(player == players._1 || player == players._2, "Invalid player")
-    turnCount >= 3 && 
+    turnCount >= 2 && 
     specialCards.contains(player) && 
     !specialCardUsed.contains(player)
 

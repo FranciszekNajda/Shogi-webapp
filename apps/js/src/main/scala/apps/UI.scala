@@ -129,10 +129,13 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                 val onClickAttr =
                     if canSelectSource || canSelectDestination then
                     onclick := { (_: dom.MouseEvent) =>
-                        sendEvent(Event.ClickCell(currentPosition))
+                        if (canUseSpecial && selectedHandIndex.isDefined && selectedHandIndex == Some(0) ) then 
+                            sendEvent(Event.PlaceSpecialCard(currentPosition))
+                        else
+                            sendEvent(Event.ClickCell(currentPosition))
                     }
                     else
-                    frag()
+                        frag()
 
                 div(
                     cls := "cell" + isHightlighted,
@@ -154,8 +157,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                 )
             case _ => div()                  
     private def isUsersLionInCheck(userId:UserId): Boolean = 
-        true
-        //A UPDATE QUAND ON AURA LA METHODE FINALE
+        state.isInCheck(userId)
 
     private def renderHandAlly(view: View): Frag =
         view match
@@ -306,6 +308,9 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             flex-wrap: wrap;
             gap: 0.5rem 1rem;
             align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 0.5rem 1rem;
+            max-width: 100%;
         }
 
         .hand-card {
@@ -323,6 +328,8 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             height: 3rem;
             max-width: none;
             max-height: none;
+            pointer-events: auto;
+            cursor: pointer;
         }
 
         .piece-name {
@@ -374,6 +381,17 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
         .getlion-shogi .board,
         .getlion-shogi .hand {
             background: transparent;
+        } .new-game-button {
+            margin-top: 1rem;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid #cc6600;
+            background-color: #ffcc80;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .new-game-button:hover {
+            background-color: #ffb74d;
         }
         """.stripMargin
 
@@ -416,8 +434,8 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                     cls := "header",
                     h2("KAWAYNE SHOGI"),
                     p(
-                    if isMyTurn then s"It's your turn (turn $turnCount)."
-                    else s"Opponent's turn (turn $turnCount)."
+                    if isMyTurn then s"It's your turn (turn ${turnCount + 1})."
+                    else s"Opponent's turn (turn ${turnCount + 1})."
                     ),
                     mySpecialCard match
                     case Some(ct) =>
@@ -434,7 +452,16 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                     cls := "header",
                     h2("KAWAYNE SHOGI"),
                     winnerOpt match
-                    case Some(w) => p(s"Game over. Winner: $w.")
-                    case None    => p("Game over. Draw.")
+                    case Some(w) =>
+                        p(s"Game over. Winner: $w.")
+                    case None =>
+                        p("Game over. Draw."),
+                    button(
+                    cls := "new-game-button",
+                    onclick := { (_: dom.MouseEvent) =>
+                        sendEvent(Event.NewGame)
+                    },
+                    "Play again"
+                    )
                 )
 
