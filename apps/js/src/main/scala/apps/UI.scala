@@ -264,6 +264,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             padding: 1rem 1.25rem;
             border: 1px solid #e0d4c5;
             box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+            flex-shrink: 0;
         }
         .cell {
             display: flex;
@@ -292,6 +293,8 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
 
         .hand-cards {
             display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem 1rem;
             align-items: flex-start;
         }
 
