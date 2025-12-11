@@ -23,31 +23,40 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
     override val wire = Wire
     private var topsidePlayer: Option[Boolean] = None
 
-    override protected def render(userId: UserId, view:View): Frag =
+    override protected def render(userId: UserId, view: View): Frag =
         view match
+            // Écran "choosing special" : pas de plateau ni de mains
             case view @ View.ChoosingSpecial(_, _, _) =>
                 div(
                     cls := "getlion-shogi",
                     renderHeader(view)
-                )
-            
+            )
+
+            // Écran "finished" : pareil, juste le message + bouton
+            case view @ View.Finished(_) =>
+                div(
+                    cls := "getlion-shogi",
+                    renderHeader(view)
+            )
+
+            // Tous les autres cas (Playing etc.) : layout complet
             case view =>
                 div(
                     cls := "getlion-shogi",
                     renderHeader(view),
                     div(
-                        cls:= "game-layout",
-                        div(
-                            cls:= "hands-panel",
-                            renderHandAlly(view),
-                            renderHandOpponent(view)
-                        ),
-                        div(
-                            cls := "board-area",
-                            renderBoard(view)
-                        )
+                    cls := "game-layout",
+                    div(
+                        cls := "hands-panel",
+                        renderHandAlly(view),
+                        renderHandOpponent(view)
+                    ),
+                    div(
+                        cls := "board-area",
+                        renderBoard(view)
                     )
                 )
+            )
     
     private def renderCard(cardOpt:Option[Card], userId:UserId): Option[String] =
         cardOpt match
@@ -98,7 +107,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
         view match
             case View.Finished(winner) => div()
             case View.ChoosingSpecial(availableCards, iChose, opponentChose) => div()
-            case View.Playing(board, myHand, opponentHand, selectedPos, selectedHandIndex, validMoves, isMyTurn, turnCount, canUseSpecial, mySpecialCard) => 
+            case View.Playing(board, myHand, opponentHand, selectedPos, selectedHandIndex, validMoves, isMyTurn, turnCount, canUseSpecial, mySpecialCard, opponentHasUnusedSpecial, isMyLionInCheck) => 
                 val currentPosition = Position(row,col)
                 val cells = board.cells
                 val cellValue = cells.get(currentPosition)
@@ -108,10 +117,11 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                         else
                     board.findLion(userId) match
                         case Some(pos) =>
-                            if isUsersLionInCheck(userId) && pos == currentPosition then
-                                " checkhighlighted"
+                            if isUsersLionInCheck(view) && pos == currentPosition then
+                            " checkhighlighted"
                             else ""
                         case None => ""
+
 
                 // Peut-on choisir cette case comme source ? (pièce à nous)
                 val canSelectSource =
@@ -147,7 +157,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                 
     private def renderBoard(view:View): Frag =
         view match
-            case View.Playing(board, myHand, opponentHand, selectedPos, selectedHandIndex, validMoves, isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
+            case View.Playing(board, myHand, opponentHand, selectedPos, selectedHandIndex, validMoves, isMyTurn, turnCount, canUseSpecial, mySpecialCard, opponentHasUnusedSpecial, isMyLionInCheck) =>
                 div(
                     cls:= "board",
                     (0 until 4).flatMap(row => (0 until 3).map(col => 
@@ -155,13 +165,17 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                         if (flip) then renderCell(3-row,2-col,view)
                         else renderCell(row,col,view)))
                 )
-            case _ => div()                  
-    private def isUsersLionInCheck(userId:UserId): Boolean = 
-        state.isInCheck(userId)
+            case _ => div()
+
+    private def isUsersLionInCheck(view: View): Boolean = 
+        view match
+            case View.Playing(_, _, _, _, _, _, _, _, _, _, _, isMyLionInCheck) => isMyLionInCheck
+            case _ => false
+    
 
     private def renderHandAlly(view: View): Frag =
         view match
-            case View.Playing(_, myHand, _, _, selectedHandIndex, _, isMyTurn, _, _, _) =>
+            case View.Playing(_, myHand, _, _, selectedHandIndex, _, isMyTurn, _, _, _, _, _) =>
                 div(
                     cls := "hand ally-hand",
                     h3("Your hand"),
@@ -192,7 +206,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
 
     private def renderHandOpponent(view: View): Frag =
         view match
-            case View.Playing(_, _, opponentHand, _, _, _, _, _, _, opponentSpecialCard) =>
+            case View.Playing(_, _, opponentHand, _, _, _, _, _, _, opponentSpecialCard, _, _) =>
                 var hiddenAlready = false
 
                 div(
@@ -229,7 +243,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
     
     private def shouldBeFlipped(view: View): Boolean = 
         view match
-            case View.Playing(board, myHand, opponentHand, selectedPos, selectedHandIndex, validMoves, isMyTurn, turnCount, canUseSpecial, mySpecialCard) => 
+            case View.Playing(board, myHand, opponentHand, selectedPos, selectedHandIndex, validMoves, isMyTurn, turnCount, canUseSpecial, mySpecialCard, opponentHasUnusedSpecial, isMyLionInCheck) => 
                 topsidePlayer match
                     case None => val amITopside = board.findLion(userId).get.row < 2
                                  topsidePlayer = Some(amITopside)
@@ -429,7 +443,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                             frag()
                 )
 
-            case View.Playing(_, _, _, _, _, _, isMyTurn, turnCount, canUseSpecial, mySpecialCard) =>
+            case View.Playing(_, _, _, _, _, _, isMyTurn, turnCount, canUseSpecial, mySpecialCard, _, _) =>
                 div(
                     cls := "header",
                     h2("KAWAYNE SHOGI"),
