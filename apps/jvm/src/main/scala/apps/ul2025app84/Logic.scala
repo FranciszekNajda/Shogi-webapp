@@ -237,9 +237,9 @@ class Logic extends StateMachine[Event, State, View]:
                     isMyTurn = state.currentPlayer == userId,
                     turnCount = state.turnCount,
                     canUseSpecial = state.canUseSpecialCard(userId),
-                    mySpecialCard = if !state.specialCardUsed.contains(userId) then state.specialCards.get(userId) else None
-                    opponentHasUnusedSpecial = !state.specialCardUsed.contains(opponent)
-                    isMyLionInCheck = state.isInCheck(userId)._1
+                    mySpecialCard = if !state.specialCardUsed.contains(userId) then state.specialCards.get(userId) else None,
+                    opponentHasUnusedSpecial = !state.specialCardUsed.contains(opponent),
+                    isMyLionInCheck = state.isInCheck(state.currentPlayer)._1
                 )
 
             case GamePhase.Finished =>

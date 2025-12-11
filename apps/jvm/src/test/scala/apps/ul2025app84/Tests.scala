@@ -268,7 +268,9 @@ class Tests extends WebappSuite[Event, State, View]:
       isMyTurn = true,
       turnCount = 5,
       canUseSpecial = true,
-      mySpecialCard = Some(CardType.Chicken)
+      mySpecialCard = Some(CardType.Chicken),
+      opponentHasUnusedSpecial = true,
+      isMyLionInCheck = false
     )
 
     val json = Wire.viewFormat.encode(view)
@@ -290,7 +292,9 @@ class Tests extends WebappSuite[Event, State, View]:
       isMyTurn = false,
       turnCount = 0,
       canUseSpecial = false,
-      mySpecialCard = None
+      mySpecialCard = None,
+      opponentHasUnusedSpecial = false,
+      isMyLionInCheck = false
     )
 
     val json = Wire.viewFormat.encode(view)
