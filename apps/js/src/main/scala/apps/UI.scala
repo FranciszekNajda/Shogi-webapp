@@ -25,21 +25,18 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
 
     override protected def render(userId: UserId, view: View): Frag =
         view match
-            // Écran "choosing special" : pas de plateau ni de mains
             case view @ View.ChoosingSpecial(_, _, _) =>
                 div(
                     cls := "getlion-shogi",
-                    renderHeader(view)
-            )
+                    renderHeader(view)          // juste le texte + cartes spéciales
+                )
 
-            // Écran "finished" : pareil, juste le message + bouton
             case view @ View.Finished(_) =>
                 div(
                     cls := "getlion-shogi",
-                    renderHeader(view)
-            )
+                    renderHeader(view)          // juste "Game over" + bouton "Play again"
+                )
 
-            // Tous les autres cas (Playing etc.) : layout complet
             case view =>
                 div(
                     cls := "getlion-shogi",
@@ -57,6 +54,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                     )
                 )
             )
+
     
     private def renderCard(cardOpt:Option[Card], userId:UserId): Option[String] =
         cardOpt match
@@ -112,14 +110,15 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                 val cells = board.cells
                 val cellValue = cells.get(currentPosition)
                 val isHightlighted =
-                    if selectedPos.contains(currentPosition) || validMoves.contains(currentPosition) then
+                    if isMyTurn && (selectedPos.contains(currentPosition) || validMoves.contains(currentPosition)) then
                         " highlighted"
-                        else
-                    board.findLion(userId) match
+                    else
+                        board.findLion(userId) match
                         case Some(pos) =>
-                            if isUsersLionInCheck(view) && pos == currentPosition then
+                            if isMyLionInCheck && pos == currentPosition then
                             " checkhighlighted"
-                            else ""
+                            else
+                            ""
                         case None => ""
 
 
