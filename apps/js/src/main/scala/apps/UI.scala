@@ -314,6 +314,8 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             height: 3rem;
             max-width: none;
             max-height: none;
+            pointer-events: auto;
+            cursor: pointer;
         }
 
         .piece-name {
