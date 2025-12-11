@@ -216,7 +216,8 @@ enum View:
     isMyTurn: Boolean,
     turnCount: Int,
     canUseSpecial: Boolean,
-    mySpecialCard: Option[CardType]
+    mySpecialCard: Option[CardType],
+    opponentHasUnusedSpecial: Boolean 
   )
 
   case Finished(winner: Option[UserId])

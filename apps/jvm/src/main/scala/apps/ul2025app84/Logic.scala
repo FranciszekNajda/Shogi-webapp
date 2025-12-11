@@ -223,7 +223,6 @@ class Logic extends StateMachine[Event, State, View]:
 
             case GamePhase.Playing =>
                 val opponent = state.opponent(userId)
-                // Hide opponent's special card (first in hand) if not yet used
                 val visibleOpponentHand =
                     if !state.specialCardUsed.contains(opponent) then state.getHand(opponent).drop(1)
                     else state.getHand(opponent)
@@ -239,6 +238,7 @@ class Logic extends StateMachine[Event, State, View]:
                     turnCount = state.turnCount,
                     canUseSpecial = state.canUseSpecialCard(userId),
                     mySpecialCard = if !state.specialCardUsed.contains(userId) then state.specialCards.get(userId) else None
+                    opponentHasUnusedSpecial = !state.specialCardUsed.contains(opponent)
                 )
 
             case GamePhase.Finished =>
