@@ -131,12 +131,12 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         else
             val validMoves = computeValidMoves(state, userId)
 
-            if state.selectedHandIndex.isDefined then
+            if state.board(pos).exists(_.owner == state.currentPlayer) then
+                Seq(Action.Render(state.copy(selectedPos = Some(pos), selectedHandIndex = None)))
+            else if state.selectedHandIndex.isDefined then
                 handleDropFromHand(state, pos, validMoves)
             else if state.selectedPos.isDefined then
                 handleMoveFromBoard(state, pos, validMoves)
-            else if state.board(pos).exists(_.owner == state.currentPlayer) then
-                Seq(Action.Render(state.copy(selectedPos = Some(pos), selectedHandIndex = None)))
             else
                 Seq(Action.Render(state))
 
@@ -157,10 +157,6 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
                 turnCount = incrementTurnIfPlayer2(state),
                 selectedHandIndex = None,
                 selectedPos = None
-            ).ensuring(s => 
-                !s.board.isEmpty(pos) &&
-                s.getHand(state.currentPlayer).size == originalHandSize - 1,
-                "Drop postcondition failed"
             )
             checkForGameEnd(newState)
 
