@@ -51,7 +51,9 @@ object Wire extends AppWire[Event, View]:
                             "isMyTurn" -> Bool(isMyTurn),
                             "turnCount" -> Num(turnCount),
                             "canUseSpecial" -> Bool(canUseSpecial),
-                            "mySpecialCard" -> mySpecialCard.map(encodeCardType).getOrElse(Null)
+                            "mySpecialCard" -> mySpecialCard.map(encodeCardType).getOrElse(Null),
+                            "opponentHasUnusedSpecial" -> Bool(opponentHasUnusedSpecial),
+                            "isMyLionInCheck" -> Bool(isMyLionInCheck)
                             )
 
                 case Finished(winner) => Obj("type" -> "Finished", "winner" -> winner.map(Str(_)).getOrElse(Null))
@@ -77,6 +79,8 @@ object Wire extends AppWire[Event, View]:
                                             json("canUseSpecial").bool,
                                             if json("mySpecialCard").isNull then None
                                             else Some(decodeCardType(json("mySpecialCard").str))
+                                            json("opponentHasUnusedSpecial").bool,
+                                            json("isMyLionInCheck").bool
                                             )
                     case "Finished" => Finished(if json("winner").isNull then None else Some(json("winner").str))
             }
