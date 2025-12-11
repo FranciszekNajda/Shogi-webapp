@@ -99,13 +99,13 @@ class Logic extends StateMachine[Event, State, View]:
             Seq(Action.Render(state))
         else
             val validMoves = computeValidMoves(state, userId)
-
-            if state.selectedHandIndex.isDefined then
+            
+            if state.board(pos).exists(_.owner == state.currentPlayer) then
+                Seq(Action.Render(state.copy(selectedPos = Some(pos), selectedHandIndex = None)))
+            else if state.selectedHandIndex.isDefined then
                 handleDropFromHand(state, pos, validMoves)
             else if state.selectedPos.isDefined then
                 handleMoveFromBoard(state, pos, validMoves)
-            else if state.board(pos).exists(_.owner == state.currentPlayer) then
-                Seq(Action.Render(state.copy(selectedPos = Some(pos), selectedHandIndex = None)))
             else
                 Seq(Action.Render(state))
 
