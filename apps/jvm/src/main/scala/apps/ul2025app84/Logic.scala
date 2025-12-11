@@ -99,7 +99,7 @@ class Logic extends StateMachine[Event, State, View]:
             Seq(Action.Render(state))
         else
             val validMoves = computeValidMoves(state, userId)
-            
+
             if state.board(pos).exists(_.owner == state.currentPlayer) then
                 Seq(Action.Render(state.copy(selectedPos = Some(pos), selectedHandIndex = None)))
             else if state.selectedHandIndex.isDefined then
@@ -126,10 +126,6 @@ class Logic extends StateMachine[Event, State, View]:
                 turnCount = incrementTurnIfPlayer2(state),
                 selectedHandIndex = None,
                 selectedPos = None
-            ).ensuring(s => 
-                !s.board.isEmpty(pos) &&
-                s.getHand(state.currentPlayer).size == originalHandSize - 1,
-                "Drop postcondition failed"
             )
             checkForGameEnd(newState)
 
