@@ -217,7 +217,8 @@ enum View:
     turnCount: Int,
     canUseSpecial: Boolean,
     mySpecialCard: Option[CardType],
-    opponentHasUnusedSpecial: Boolean 
+    opponentHasUnusedSpecial: Boolean,
+    isMyLionInCheck: Boolean, 
   )
 
   case Finished(winner: Option[UserId])
