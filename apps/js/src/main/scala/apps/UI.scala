@@ -22,6 +22,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
 
     override val wire = Wire
     private var topsidePlayer: Option[Boolean] = None
+
     override protected def render(userId: UserId, view:View): Frag =
         view match
             case view @ View.ChoosingSpecial(_, _, _) =>
@@ -47,7 +48,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                         )
                     )
                 )
-
+    
     private def renderCard(cardOpt:Option[Card], userId:UserId): Option[String] =
         cardOpt match
             case Some(card) =>
@@ -270,7 +271,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             flex-direction: column;
             gap: 1.5rem;
             min-width: 10rem;
-             background-color: #f8f0e8;      /* beige clair, bien distinct du blanc */
+                background-color: #f8f0e8;      /* beige clair, bien distinct du blanc */
             border-radius: 0.75rem;
             padding: 1rem 1.25rem;
             border: 1px solid #e0d4c5;
@@ -304,6 +305,8 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
 
         .hand-cards {
             display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem 1rem;
             align-items: flex-start;
             flex-wrap: wrap;
             gap: 0.5rem 1rem;
@@ -335,8 +338,9 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
 
         .special-cards {
             display: flex;
-            gap: 1.5rem;
-            margin-top: 1rem;
+            justify-content: center;
+            gap: 2rem;
+            margin-top: 1.5rem;
         }
 
         .special-card-button {
@@ -352,6 +356,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             max-width: none;
             max-height: none;
         }
+
         .getlion-shogi .game-area {
             background-image: url("/static/img/background.png");
             background-size: contain;
