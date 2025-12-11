@@ -401,8 +401,8 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                     cls := "header",
                     h2("KAWAYNE SHOGI"),
                     p(
-                    if isMyTurn then s"It's your turn (turn $turnCount)."
-                    else s"Opponent's turn (turn $turnCount)."
+                    if isMyTurn then s"It's your turn (turn ${turnCount + 1})."
+                    else s"Opponent's turn (turn ${turnCount + 1})."
                     ),
                     mySpecialCard match
                     case Some(ct) =>
