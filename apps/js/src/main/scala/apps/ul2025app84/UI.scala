@@ -74,7 +74,6 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             Some(if card.owner == userId then "/static/img/chicken.png" else "/static/img/chickenUdown.png")
       case None => None
 
-  // Toujours face visible (pour la main adverse)
   private def imageForType(cardType: CardType): String =
     cardType match
       case CardType.Lion     => "/static/img/lion.png"
@@ -125,23 +124,18 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
               case _ =>
                 ""
 
-        // Peut-on choisir cette case comme source ? (pièce à nous)
         val canSelectSource =
           isMyTurn && cellValue.exists(_.owner == userId)
 
-        // A-t-on déjà une source (ou une carte en main) sélectionnée ?
         val hasSomethingSelected =
           selectedPos.isDefined || selectedHandIndex.isDefined
 
-        // Peut-on choisir cette case comme destination ?
         val canSelectDestination =
           isMyTurn && hasSomethingSelected && validMoves.contains(currentPosition)
 
-        // On clique seulement si ça a un effet pour ce joueur
         val onClickAttr =
           if canSelectSource || canSelectDestination then
             onclick := { (_: dom.MouseEvent) =>
-              // La logique décide si c'est un coup normal ou l'utilisation de la spéciale
               sendEvent(Event.ClickCell(currentPosition))
             }
           else
@@ -275,7 +269,6 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
           else
             div(
               cls := "hand-cards",
-              // 1) Pièce cachée si l'adversaire a encore sa spéciale
               (if opponentHasUnusedSpecial then
                  Seq(
                    div(
@@ -291,7 +284,6 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                else
                  Seq.empty[Frag]
               ) ++
-                // 2) Pièces visibles de la main adverse
                 opponentHand.map { card =>
                   val path = imageForType(card.cardType)
                   div(
