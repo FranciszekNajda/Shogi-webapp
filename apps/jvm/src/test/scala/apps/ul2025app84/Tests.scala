@@ -334,7 +334,7 @@ class Tests extends WebappSuite[Either[Tick, Event], State, View]:
     assert(Wire.viewFormat.decode(Wire.viewFormat.encode(v2)) == Success(v2))
   }
 
-  test("Wire: View Playing Round-Trip (Complex Case)") {
+    test("Wire: View Playing Round-Trip (Complex Case)") {
     // Create a complex state with all Options set to Some
     val board = Board(Map(
       Position(0, 0) -> Card(CardType.Lion, uid1),
@@ -355,17 +355,18 @@ class Tests extends WebappSuite[Either[Tick, Event], State, View]:
       myTimeMs = 300000,
       opponentTimeMs = 450000,
       opponentHasUnusedSpecial = true,
-      isMyLionInCheck = false
+      isMyLionInCheck = false,
+      playerIds = List(uid1, uid2)      
     )
 
     val json = Wire.viewFormat.encode(view)
     val decoded = Wire.viewFormat.decode(json)
     
-    // We check that the data survived the JSON transformation intact
     assert(decoded == Success(view), "Failed to round-trip complex Playing view")
   }
 
-  test("Wire: View Playing Round-Trip (Empty/None Case)") {
+
+    test("Wire: View Playing Round-Trip (Empty/None Case)") {
     // Create a state with empty lists and None values
     val view = View.Playing(
       board = Board(Map.empty),
@@ -381,7 +382,8 @@ class Tests extends WebappSuite[Either[Tick, Event], State, View]:
       myTimeMs = 600000,
       opponentTimeMs = 600000,
       opponentHasUnusedSpecial = false,
-      isMyLionInCheck = false
+      isMyLionInCheck = false,
+      playerIds = List(uid1, uid2)      
     )
 
     val json = Wire.viewFormat.encode(view)
