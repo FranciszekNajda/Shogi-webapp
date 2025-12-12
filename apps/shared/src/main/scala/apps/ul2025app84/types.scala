@@ -230,7 +230,8 @@ enum View:
     myTimeMs: Long,
     opponentTimeMs: Long,
     opponentHasUnusedSpecial: Boolean,
-    isMyLionInCheck: Boolean
+    isMyLionInCheck: Boolean,
+    playerIds: List[UserId]
   )
 
   case Finished(winner: Option[UserId])

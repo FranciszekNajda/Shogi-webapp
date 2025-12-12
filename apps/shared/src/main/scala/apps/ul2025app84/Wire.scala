@@ -39,7 +39,7 @@ object Wire extends AppWire[Event, View]:
                 case Playing(board, myHand, opponentHand, 
                             selectedPos, selectedHandIndex, validMoves, 
                             isMyTurn, turnCount, canUseSpecial, mySpecialCard,
-                            myTimeMs, opponentTimeMs, opponentHasUnusedSpecial, isMyLionInCheck) =>
+                            myTimeMs, opponentTimeMs, opponentHasUnusedSpecial, isMyLionInCheck, playerIds) =>
                     Obj("type" -> "Playing", 
                         "board" -> encodeBoard(board), 
                         "myHand" -> Arr.from(myHand.map(encodeCard)),
@@ -54,8 +54,9 @@ object Wire extends AppWire[Event, View]:
                         "myTimeMs" -> Num(myTimeMs.toDouble),
                         "opponentTimeMs" -> Num(opponentTimeMs.toDouble),
                         "opponentHasUnusedSpecial" -> Bool(opponentHasUnusedSpecial),
-                        "isMyLionInCheck" -> Bool(isMyLionInCheck)
-                    )
+                        "isMyLionInCheck" -> Bool(isMyLionInCheck),
+                        "playerIds" -> Arr.from(playerIds.map(id => Str(id)))                    
+                        )
 
                 case Finished(winner) => Obj("type" -> "Finished", "winner" -> winner.map(Str(_)).getOrElse(Null))
             
@@ -86,7 +87,8 @@ object Wire extends AppWire[Event, View]:
                         json("myTimeMs").num.toLong,
                         json("opponentTimeMs").num.toLong,
                         json("opponentHasUnusedSpecial").bool,
-                        json("isMyLionInCheck").bool
+                        json("isMyLionInCheck").bool,
+                        json("playerIds").arr.map(v => v.str: UserId).toList
                     )
 
                     case "Finished" => Finished(if json("winner").isNull then None else Some(json("winner").str))

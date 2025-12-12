@@ -33,6 +33,7 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
 
     // Initialization 
     override def init(clients: Seq[UserId]): State =
+        require(clients.length == 2,"The game is playable only with 2 players !")
         val (player1, player2) = (clients(0), clients(1))
         State(
             board = Board.initial(player1, player2),
@@ -272,7 +273,8 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
                     myTimeMs = state.getTimeMs(userId),
                     opponentTimeMs = state.getTimeMs(opponent),
                     opponentHasUnusedSpecial = !state.specialCardUsed.contains(opponent),
-                    isMyLionInCheck = state.isInCheck(userId)._1
+                    isMyLionInCheck = state.isInCheck(userId)._1,
+                    playerIds = state.players.toList
                 )
 
             case GamePhase.Finished =>
