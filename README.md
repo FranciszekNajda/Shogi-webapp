@@ -16,6 +16,7 @@ The goal is either to eat the opponent's lion or to reach the base line of your 
 you can promote a chick if it reaches the base line of your opponent into a chicken.
 If your lion is in check you must make it safe.
 Be mindful of your clock time as if it reachs 0 you lose.
+You can play again by pressing the "New Game" button.
 
 ### User stories
 
