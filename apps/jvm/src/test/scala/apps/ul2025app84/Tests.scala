@@ -125,7 +125,11 @@ class Tests extends WebappSuite[Either[Tick, Event], State, View]:
 
   test("Gameplay: Drop (Parachutage)") {
     val board = Board(Map.empty)
-    var state = makeState(board, p1Hand = List(Card(CardType.Elephant, uid1)))
+    var state = makeState(
+      board, 
+      p1Hand = List(Card(CardType.Elephant, uid1)),
+      specialCardUsed = Set(uid1)  // Mark special as already used
+    )
 
     state = next(state, uid1, Event.ClickHandCard(0))
     // Dropping at (2, 0)
@@ -165,7 +169,11 @@ class Tests extends WebappSuite[Either[Tick, Event], State, View]:
   test("Restrictions: Illegal Drop (Chick on last row)") {
     // P1 (Bottom) cannot drop Chick on Row 0
     val board = Board(Map.empty)
-    var state = makeState(board, p1Hand = List(Card(CardType.Chick, uid1)))
+    var state = makeState(
+      board, 
+      p1Hand = List(Card(CardType.Chick, uid1)),
+      specialCardUsed = Set(uid1)  // Mark special as already used
+    )
 
     state = next(state, uid1, Event.ClickHandCard(0))
     val stateAfterAttempt = next(state, uid1, Event.ClickCell(Position(0, 0)))
@@ -189,36 +197,29 @@ class Tests extends WebappSuite[Either[Tick, Event], State, View]:
   }
 
   test("Special Card Usage") {
-    // 1. Setup Board : On place les Lions pour que la partie continue
+    // 1. Board Setup: Place Lions so the game continues
     val board = Board(Map(
       Position(3, 0) -> Card(CardType.Lion, uid1),
       Position(0, 0) -> Card(CardType.Lion, uid2)
     ))
 
-    // 2. Config de l'état "prêt à jouer"
-    // IMPORTANT : Pour que la logique actuelle fonctionne sans modification,
-    // on doit simuler que la carte spéciale est DÉJÀ dans la main et DÉJÀ sélectionnée.
+    // 2. Configure "Ready to play" state
     var state = makeState(
       board = board,
-      // On insère l'Eléphant physiquement dans la main pour que l'index 0 soit valide
       p1Hand = List(Card(CardType.Elephant, uid1)), 
       specialCards = Map(uid1 -> CardType.Elephant),
       turnCount = 3
     )
-    
-    // On force la sélection de l'index 0
-    state = state.copy(selectedHandIndex = Some(0))
 
-    // 3. Action : Placer la carte spéciale en (2, 1)
+    // 3. Action: Select special card from hand, then place at (2, 1)
     val target = Position(2, 1)
-    state = next(state, uid1, Event.PlaceSpecialCard(target))
+    state = next(state, uid1, Event.ClickHandCard(0))  // Select special card
+    state = next(state, uid1, Event.ClickCell(target)) // Place it
 
     // 4. Assertions
     assert(state.phase == GamePhase.Playing, "Game should continue")
     assert(state.board(target).exists(_.cardType == CardType.Elephant), "Special card placed")
     assert(state.specialCardUsed.contains(uid1), "Card marked as used")
-    
-    // La logique (telle qu'écrite précédemment) enlève la carte de la main
     assert(state.getHand(uid1).isEmpty, "Hand should be empty now")
     assert(state.currentPlayer == uid2, "Turn passed")
   }
@@ -267,27 +268,27 @@ class Tests extends WebappSuite[Either[Tick, Event], State, View]:
   }
 
   test("Clock: Correct player's time decrements after turn switch") {
-  val board = Board(Map(
-    Position(3, 1) -> Card(CardType.Lion, uid1),
-    Position(2, 1) -> Card(CardType.Chick, uid1),
-    Position(0, 1) -> Card(CardType.Lion, uid2),
-    Position(1, 1) -> Card(CardType.Chick, uid2)
-  ))
-  var state = makeState(board, player1TimeMs = 60000, player2TimeMs = 60000)
+    val board = Board(Map(
+      Position(3, 1) -> Card(CardType.Lion, uid1),
+      Position(2, 1) -> Card(CardType.Chick, uid1),
+      Position(0, 1) -> Card(CardType.Lion, uid2),
+      Position(1, 1) -> Card(CardType.Chick, uid2)
+    ))
+    var state = makeState(board, player1TimeMs = 60000, player2TimeMs = 60000)
 
-  // Player 1 captures the Chick (not the Lion)
-  state = next(state, uid1, Event.ClickCell(Position(2, 1)))
-  state = next(state, uid1, Event.ClickCell(Position(1, 1))) // Capture Chick
+    // Player 1 captures the Chick (not the Lion)
+    state = next(state, uid1, Event.ClickCell(Position(2, 1)))
+    state = next(state, uid1, Event.ClickCell(Position(1, 1))) // Capture Chick
 
-  assert(state.phase == GamePhase.Playing, "Game should continue after capturing Chick")
-  assert(state.currentPlayer == uid2)
+    assert(state.phase == GamePhase.Playing, "Game should continue after capturing Chick")
+    assert(state.currentPlayer == uid2)
 
-  // Tick should now decrement player 2's time
-  state = tick(state)
+    // Tick should now decrement player 2's time
+    state = tick(state)
 
-  assert(state.player1TimeMs == 60000, "Player 1's time should not change")
-  assert(state.player2TimeMs == 59000, "Player 2's time should decrement")
-}
+    assert(state.player1TimeMs == 60000, "Player 1's time should not change")
+    assert(state.player2TimeMs == 59000, "Player 2's time should decrement")
+  }
 
   // --------------------------------------------------------
   // WIRE TESTS
@@ -302,8 +303,7 @@ class Tests extends WebappSuite[Either[Tick, Event], State, View]:
       Event.ClickHandCard(0),
       Event.ClickHandCard(10),
       Event.ChooseSpecialCard(CardType.Lion),
-      Event.ChooseSpecialCard(CardType.Chicken),
-      Event.PlaceSpecialCard(Position(1, 1))
+      Event.ChooseSpecialCard(CardType.Chicken)
     )
 
     for event <- events do
