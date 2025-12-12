@@ -123,7 +123,6 @@ enum Event:
   case ChooseSpecialCard(cardType: CardType)
   case ClickCell(pos: Position)
   case ClickHandCard(index: Int)
-  case PlaceSpecialCard(pos: Position)
   case NewGame
 
 // ============== STATE ==============

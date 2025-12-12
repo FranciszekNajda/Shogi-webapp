@@ -110,17 +110,20 @@ class Tests extends WebappSuite[Event, State, View]:
 
   test("Gameplay: Drop (Parachutage)") {
     val board = Board(Map.empty)
-    var state = makeState(board, p1Hand = List(Card(CardType.Elephant, uid1)))
+    var state = makeState(
+      board, 
+      p1Hand = List(Card(CardType.Elephant, uid1)),
+      specialCardUsed = Set(uid1)  
+    )
 
     state = next(state, uid1, Event.ClickHandCard(0))
-    // Dropping at (2, 0)
+    
     state = next(state, uid1, Event.ClickCell(Position(2, 0)))
 
     assert(state.board(Position(2, 0)).exists(_.cardType == CardType.Elephant))
     assert(state.getHand(uid1).isEmpty)
     assert(state.currentPlayer == uid2)
   }
-
   test("Restrictions: Suicide (Moving into Check)") {
     // Board 4x3 Setup:
     // P1 (Bottom) Lion at (3, 1)
@@ -181,29 +184,22 @@ class Tests extends WebappSuite[Event, State, View]:
     ))
 
     // 2. Configure "Ready to play" state
-    // IMPORTANT: To make the current logic work without modification,
-    // we must simulate that the special card is ALREADY in the hand and ALREADY selected.
     var state = makeState(
       board = board,
-      // Physically insert the Elephant into the hand so that index 0 is valid
       p1Hand = List(Card(CardType.Elephant, uid1)), 
       specialCards = Map(uid1 -> CardType.Elephant),
       turnCount = 3
     )
-    
-    // Force selection of index 0
-    state = state.copy(selectedHandIndex = Some(0))
 
-    // 3. Action: Place the special card at (2, 1)
+    // 3. Action: Select special card from hand, then place at (2, 1)
     val target = Position(2, 1)
-    state = next(state, uid1, Event.PlaceSpecialCard(target))
+    state = next(state, uid1, Event.ClickHandCard(0))  // Select special card
+    state = next(state, uid1, Event.ClickCell(target)) // Place it
 
     // 4. Assertions
     assert(state.phase == GamePhase.Playing, "Game should continue")
     assert(state.board(target).exists(_.cardType == CardType.Elephant), "Special card placed")
     assert(state.specialCardUsed.contains(uid1), "Card marked as used")
-    
-    // The logic (as written previously) removes the card from the hand
     assert(state.getHand(uid1).isEmpty, "Hand should be empty now")
     assert(state.currentPlayer == uid2, "Turn passed")
   }
@@ -219,8 +215,7 @@ class Tests extends WebappSuite[Event, State, View]:
       Event.ClickHandCard(0),
       Event.ClickHandCard(10),
       Event.ChooseSpecialCard(CardType.Lion),
-      Event.ChooseSpecialCard(CardType.Chicken),
-      Event.PlaceSpecialCard(Position(1, 1))
+      Event.ChooseSpecialCard(CardType.Chicken)
     )
 
     for event <- events do

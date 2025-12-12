@@ -16,7 +16,6 @@ object Wire extends AppWire[Event, View]:
                 case ChooseSpecialCard(cardType) => Obj("type" -> "ChooseSpecialCard", "cardType" -> encodeCardType(cardType))
                 case ClickCell(pos) => Obj("type" -> "ClickCell", "row" -> Num(pos.row), "col" -> Num(pos.col))
                 case ClickHandCard(index) => Obj("type" -> "ClickHandCard", "index" -> Num(index))
-                case PlaceSpecialCard(pos) => Obj("type" -> "PlaceSpecialCard", "row" -> Num(pos.row), "col" -> Num(pos.col))
                 case NewGame => Obj("type" -> "NewGame")
                 
         override def decode(json: Value): Try[Event] =
@@ -25,7 +24,6 @@ object Wire extends AppWire[Event, View]:
                     case "ChooseSpecialCard" => ChooseSpecialCard(decodeCardType(json("cardType").str))
                     case "ClickCell" => ClickCell(Position(json("row").num.toInt, json("col").num.toInt))
                     case "ClickHandCard" => ClickHandCard(json("index").num.toInt)
-                    case "PlaceSpecialCard" => PlaceSpecialCard(Position(json("row").num.toInt, json("col").num.toInt))
                     case "NewGame" => NewGame     
             }
 

@@ -60,9 +60,6 @@ class Logic extends StateMachine[Event, State, View]:
                 case (GamePhase.Playing, Event.ClickHandCard(index)) =>
                     handleClickHandCard(state, userId, index)
 
-                case (GamePhase.Playing, Event.PlaceSpecialCard(pos)) =>
-                    handlePlaceSpecialCard(state, userId, pos)
-
                 case (GamePhase.Finished, Event.NewGame) =>
                     Seq(Action.Render(init(Seq(state.players._1, state.players._2))))
 
@@ -102,6 +99,9 @@ class Logic extends StateMachine[Event, State, View]:
 
             if state.board(pos).exists(_.owner == state.currentPlayer) then
                 Seq(Action.Render(state.copy(selectedPos = Some(pos), selectedHandIndex = None)))
+            else if state.selectedHandIndex.isDefined && state.selectedHandIndex.get == 0 &&
+                    state.canUseSpecialCard(userId) then
+                handlePlaceSpecialCard(state, userId, pos)
             else if state.selectedHandIndex.isDefined then
                 handleDropFromHand(state, pos, validMoves)
             else if state.selectedPos.isDefined then
@@ -280,6 +280,8 @@ class Logic extends StateMachine[Event, State, View]:
     private def computeDropMoves(state: State, userId: UserId, index: Int): Set[Position] =
         val hand = state.getHand(userId)
         if index < 0 || index >= hand.length then
+            Set.empty
+        else if index == 0 && !state.canUseSpecialCard(userId) && !state.specialCardUsed.contains(userId) then
             Set.empty
         else
             val cardToDrop = hand(index)
