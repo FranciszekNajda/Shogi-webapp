@@ -228,7 +228,9 @@ enum View:
     canUseSpecial: Boolean,
     mySpecialCard: Option[CardType],
     myTimeMs: Long,
-    opponentTimeMs: Long
+    opponentTimeMs: Long,
+    opponentHasUnusedSpecial: Boolean,
+    isMyLionInCheck: Boolean
   )
 
   case Finished(winner: Option[UserId])

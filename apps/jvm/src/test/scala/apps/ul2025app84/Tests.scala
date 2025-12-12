@@ -353,7 +353,9 @@ class Tests extends WebappSuite[Either[Tick, Event], State, View]:
       canUseSpecial = true,
       mySpecialCard = Some(CardType.Chicken),
       myTimeMs = 300000,
-      opponentTimeMs = 450000
+      opponentTimeMs = 450000,
+      opponentHasUnusedSpecial = true,
+      isMyLionInCheck = false
     )
 
     val json = Wire.viewFormat.encode(view)
@@ -377,7 +379,9 @@ class Tests extends WebappSuite[Either[Tick, Event], State, View]:
       canUseSpecial = false,
       mySpecialCard = None,
       myTimeMs = 600000,
-      opponentTimeMs = 600000
+      opponentTimeMs = 600000,
+      opponentHasUnusedSpecial = false,
+      isMyLionInCheck = false
     )
 
     val json = Wire.viewFormat.encode(view)
