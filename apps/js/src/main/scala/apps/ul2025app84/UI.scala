@@ -109,7 +109,8 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             myTimeMs,
             opponentTimeMs,
             opponentHasUnusedSpecial,
-            isMyLionInCheck
+            isMyLionInCheck,
+            _
           ) =>
         val currentPosition = Position(row, col)
         val cellValue       = board.cells.get(currentPosition)
@@ -170,7 +171,8 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             myTimeMs,
             opponentTimeMs,
             opponentHasUnusedSpecial,
-            isMyLionInCheck
+            isMyLionInCheck,
+            _
           ) =>
         div(
           cls := "board",
@@ -186,7 +188,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
 
   private def shouldBeFlipped(view: View): Boolean =
     view match
-      case View.Playing(board, _, _, _, _, _, _, _, _, _, _, _, _, _) =>
+      case View.Playing(board, _, _, _, _, _, _, _, _, _, _, _, _, _,_) =>
         topsidePlayer match
           case None =>
             val amITopside = board.findLion(userId).exists(_.row < 2)
@@ -207,6 +209,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             selectedHandIndex,
             _,
             isMyTurn,
+            _,
             _,
             _,
             _,
@@ -261,6 +264,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             _,
             _,
             opponentHasUnusedSpecial,
+            _,
             _
           ) =>
         div(
@@ -590,9 +594,11 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
             myTimeMs,
             opponentTimeMs,
             _,
-            _
+            _,
+            playerIds
           ) =>
-        div(
+            val opponentId = playerIds.filter(id => id != userId).head
+              div(
           cls := "header",
           h2("DOUBUTSU SHOGI"),
           p(
@@ -614,7 +620,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
               span(cls := "clock-dot my-dot"),
               div(
                 cls := "clock-text",
-                span(cls := "clock-label", "You"),
+                span(cls := "clock-label", s"$userId" ),
                 span(cls := "clock-time", formatTime(myTimeMs))
               )
             ),
@@ -623,7 +629,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
               span(cls := "clock-dot opp-dot"),
               div(
                 cls := "clock-text",
-                span(cls := "clock-label", "Opponent"),
+                span(cls := "clock-label", s"$opponentId"),
                 span(cls := "clock-time", formatTime(opponentTimeMs))
               )
             )
