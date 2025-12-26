@@ -63,24 +63,24 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
       case Some(card) =>
         card.cardType match
           case CardType.Lion =>
-            Some(if card.owner == userId then "/static/img/lion.png" else "/static/img/lionUdown.png")
+            Some(if card.owner == userId then "/static/ul2025app84/img/lion.png" else "/static/ul2025app84/img/lionUdown.png")
           case CardType.Elephant =>
-            Some(if card.owner == userId then "/static/img/elephant.png" else "/static/img/elephantUDown.png")
+            Some(if card.owner == userId then "/static/ul2025app84/img/elephant.png" else "/static/ul2025app84/img/elephantUDown.png")
           case CardType.Giraffe =>
-            Some(if card.owner == userId then "/static/img/giraffe.png" else "/static/img/giraffeUDown.png")
+            Some(if card.owner == userId then "/static/ul2025app84/img/giraffe.png" else "/static/ul2025app84/img/giraffeUDown.png")
           case CardType.Chick =>
-            Some(if card.owner == userId then "/static/img/chick.png" else "/static/img/chickUDown.png")
+            Some(if card.owner == userId then "/static/ul2025app84/img/chick.png" else "/static/ul2025app84/img/chickUDown.png")
           case CardType.Chicken =>
-            Some(if card.owner == userId then "/static/img/chicken.png" else "/static/img/chickenUdown.png")
+            Some(if card.owner == userId then "/static/ul2025app84/img/chicken.png" else "/static/ul2025app84/img/chickenUdown.png")
       case None => None
 
   private def imageForType(cardType: CardType): String =
     cardType match
-      case CardType.Lion     => "/static/img/lion.png"
-      case CardType.Elephant => "/static/img/elephant.png"
-      case CardType.Giraffe  => "/static/img/giraffe.png"
-      case CardType.Chick    => "/static/img/chick.png"
-      case CardType.Chicken  => "/static/img/chicken.png"
+      case CardType.Lion     => "/static/ul2025app84/img/lion.png"
+      case CardType.Elephant => "/static/ul2025app84/img/elephant.png"
+      case CardType.Giraffe  => "/static/ul2025app84/img/giraffe.png"
+      case CardType.Chick    => "/static/ul2025app84/img/chick.png"
+      case CardType.Chicken  => "/static/ul2025app84/img/chicken.png"
 
   private def formatTime(ms: Long): String =
     val totalSeconds = (ms / 1000L).toInt
@@ -275,7 +275,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
                      cls := "hand-card opp",
                      img(
                        cls := "piece",
-                       src := "/static/img/special_card_hidden.png",
+                       src := "/static/ul2025app84/img/special_card_hidden.png",
                        alt := "hidden piece"
                      ),
                      span(cls := "piece-name", "hidden piece")
@@ -304,7 +304,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
     """
       |.getlion-shogi .board-area {
       |    position: relative;
-      |    background-image: url("/static/img/background.png");
+      |    background-image: url("/static/ul2025app84/img/background.png");
       |    background-size: contain;
       |    background-repeat: no-repeat;
       |    background-position: top center;
@@ -421,7 +421,7 @@ class ShogiUiInstance(userId: UserId, sendMessage: ujson.Value => Unit, target: 
       |}
       |
       |.getlion-shogi .game-area {
-      |    background-image: url("/static/img/background.png");
+      |    background-image: url("/static/ul2025app84/img/background.png");
       |    background-size: contain;
       |    background-repeat: no-repeat;
       |    background-position: center;
